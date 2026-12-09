@@ -14,7 +14,7 @@ npm install
 npm start
 ```
 
-L'application répond sur http://127.0.0.1:8080. Sans `DATABASE_URL`, elle démarre quand même et signale la base absente.
+L'application répond sur http://127.0.0.1:8080. Sans `DATABASE_URL`, elle utilise une base PostgreSQL embarquée (PGlite) rangée dans `.donnees/`, et applique les migrations au démarrage. Supprimer `.donnees/` remet la base de développement à zéro.
 
 ```bash
 npm test
@@ -22,7 +22,7 @@ npm test
 
 ## Structure
 
-- `serveur/` : application (`application.ts`), accès à la base (`base.ts`), démarrage (`principal.ts`), tests.
+- `serveur/` : application et routes (`application.ts`), lancements (`lancements.ts`), grille des 27 (`grille.ts`), configuration des leviers (`leviers.ts`), accès à la base (`base.ts`, `base-locale.ts` pour le développement), migrations (`migrations.ts`), démarrage (`principal.ts`), tests (`*.test.ts`, sur une base embarquée en mémoire).
 - `web/` : interface, servie telle quelle.
 - `migrations/` : fichiers SQL du schéma `creative`, appliqués par `npm run migrer`.
 - `outils/` : scripts d'exploitation.

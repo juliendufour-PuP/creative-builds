@@ -6,7 +6,7 @@ COPY serveur ./serveur
 COPY web ./web
 COPY migrations ./migrations
 COPY outils ./outils
-RUN rm -f serveur/*.test.ts
+RUN rm -f serveur/*.test.ts serveur/_essais.ts serveur/base-locale.ts
 USER node
 ENV HOTE=0.0.0.0 PORT=8080 NODE_ENV=production
 EXPOSE 8080

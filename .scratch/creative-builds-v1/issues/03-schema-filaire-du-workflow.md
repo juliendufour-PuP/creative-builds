@@ -4,13 +4,17 @@
 
 **Bloqué par :** 02 Créer un lancement
 
-**Statut :** ready-for-agent
+**Statut :** fait en local (non déployé)
 
-- [ ] Le schéma affiche 1 produit, 3 concepts, 9 hooks et 27 emplacements reliés
-- [ ] Les placements du SMA viennent de la configuration du levier, pas du code de l'écran
-- [ ] Par défaut : 9 Reels vidéo, 4 stories vidéo, 5 stories statiques, 9 fils statiques
-- [ ] Quand la proportion change, les vidéos remplissent d'abord les Reels, puis les stories, puis le fil
-- [ ] Le créateur peut basculer un emplacement entre vidéo et statique ; les totaux affichés suivent
-- [ ] La répartition est enregistrée avec le lancement
-- [ ] Tests unitaires de la Grille des 27 pour toute proportion de 0 à 27 vidéos
-- [ ] Le schéma reste lisible en mode clair et sombre et sur un écran d'ordinateur portable
+- [x] Le schéma affiche 1 produit, 3 concepts, 9 hooks et 27 emplacements reliés
+- [x] Les placements du SMA viennent de la configuration du levier, pas du code de l'écran
+- [x] Par défaut : 9 Reels vidéo, 4 stories vidéo, 5 stories statiques, 9 fils statiques
+- [x] Quand la proportion change, les vidéos remplissent d'abord les Reels, puis les stories, puis le fil
+- [x] Le créateur peut basculer un emplacement entre vidéo et statique ; les totaux affichés suivent
+- [x] La répartition est enregistrée avec le lancement
+- [x] Tests unitaires de la Grille des 27 pour toute proportion de 0 à 27 vidéos
+- [x] Le schéma reste lisible en mode clair et sombre et sur un écran d'ordinateur portable
+
+## État
+
+Fait et vérifié en local le 09/12/2026, en mode clair et sombre, à 1200 et 1280 px de large. La répartition s'enregistre avec le lancement (nombre de vidéos et corrections à la main).

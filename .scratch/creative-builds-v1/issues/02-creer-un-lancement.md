@@ -4,12 +4,16 @@
 
 **Bloqué par :** 01 Socle et connexion
 
-**Statut :** ready-for-agent
+**Statut :** fait en local (non déployé)
 
-- [ ] Un lancement se crée avec client, levier, produit et objectif ; l'absence d'un champ obligatoire est signalée à côté du champ
-- [ ] La recommandation et les contraintes optionnelles sont enregistrées et réaffichées
-- [ ] Les contraintes sont stockées de façon extensible, pour accueillir les critères que Julien ajoutera
-- [ ] Le lancement porte son auteur, son agence, ses dates et l'état « Brouillon »
-- [ ] La liste montre tous les lancements avec client, levier, produit, état et auteur
-- [ ] Un brouillon se rouvre et se modifie
-- [ ] Tests d'API : création, validation des champs, liste, modification
+- [x] Un lancement se crée avec client, levier, produit et objectif ; l'absence d'un champ obligatoire est signalée à côté du champ
+- [x] La recommandation et les contraintes optionnelles sont enregistrées et réaffichées
+- [x] Les contraintes sont stockées de façon extensible, pour accueillir les critères que Julien ajoutera
+- [x] Le lancement porte son auteur, son agence, ses dates et l'état « Brouillon »
+- [x] La liste montre tous les lancements avec client, levier, produit, état et auteur
+- [x] Un brouillon se rouvre et se modifie
+- [x] Tests d'API : création, validation des champs, liste, modification
+
+## État
+
+Fait et vérifié en local le 09/12/2026 : formulaire, brouillon, liste, modification, tests d'API. Les contraintes sont une liste de configuration, stockée en JSON : un critère s'ajoute sans migration.

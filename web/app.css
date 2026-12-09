@@ -4,9 +4,12 @@
   --texte: #151c15;
   --texte-doux: #4d584f;
   --filet: #d5d8d3;
+  --filet-fort: #8f9a91;
   --foret: #203b32;
   --citron: #e8fe8a;
   --alerte: #8a2b1d;
+  --video: #203b32;
+  --sur-video: #e8fe8a;
   color-scheme: light dark;
 }
 
@@ -17,7 +20,10 @@
     --texte: #f2f2f2;
     --texte-doux: #b4bdb5;
     --filet: #33423a;
+    --filet-fort: #6f7d73;
     --alerte: #ffb4a6;
+    --video: #e8fe8a;
+    --sur-video: #151c15;
   }
 }
 
@@ -51,22 +57,100 @@ body {
 
 .compte { font-size: 14px; color: #d5ddd6; overflow-wrap: anywhere; text-align: right; }
 
-.page { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+.page { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; outline: none; }
 
-h1 { font-size: 28px; font-weight: 600; margin: 0 0 24px; }
-h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+h1 { font-size: 28px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+p { margin: 0 0 8px; }
+a { color: inherit; }
 
-.vide {
-  background: var(--surface);
-  border: 1px solid var(--filet);
-  padding: 24px;
+.barre { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+
+.carte { background: var(--surface); border: 1px solid var(--filet); padding: 24px; margin-bottom: 16px; }
+.carte > p { max-width: 68ch; color: var(--texte-doux); }
+.carte-tableau { padding: 0; overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--filet); vertical-align: top; }
+th { font-weight: 600; font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child a { font-weight: 600; }
+
+.etat { display: inline-block; padding: 2px 10px; font-size: 13px; border: 1px solid var(--filet-fort); white-space: nowrap; }
+.etat-valise_prete { background: var(--citron); border-color: var(--citron); color: #151c15; }
+
+.bouton {
+  display: inline-block;
+  font: inherit;
+  font-size: 15px;
+  padding: 9px 18px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texte);
+  text-decoration: none;
+  cursor: pointer;
 }
+.bouton:hover { border-color: var(--texte); }
+.bouton-principal { background: var(--citron); border-color: var(--citron); color: #151c15; font-weight: 600; }
+.bouton-principal:hover { border-color: #151c15; }
+.bouton[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
 
-.vide p { margin: 0 0 8px; max-width: 62ch; color: var(--texte-doux); }
-.vide p:last-child { margin-bottom: 0; }
-.note { font-size: 14px; }
+.grille-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 24px; }
+.champ { margin-bottom: 16px; }
+label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.requis { font-weight: 400; color: var(--texte-doux); }
 
-.etat { margin: 16px 0 0; font-size: 14px; color: var(--alerte); }
-.etat:empty { display: none; }
+input[type="text"], input[type="date"], select, textarea {
+  width: 100%;
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--texte);
+}
+textarea { resize: vertical; }
+input:disabled, select:disabled, textarea:disabled { background: var(--fond); color: var(--texte-doux); }
+[aria-invalid="true"] { border-color: var(--alerte); border-width: 2px; }
 
-a:focus-visible { outline: 2px solid var(--citron); outline-offset: 3px; }
+.aide { font-size: 14px; color: var(--texte-doux); margin: 4px 0 0; }
+.erreur-champ { font-size: 14px; color: var(--alerte); margin: 4px 0 0; }
+.erreur-champ:empty { display: none; }
+.alerte { color: var(--alerte); margin: 0; }
+
+.actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.message { margin: 0; font-size: 14px; color: var(--texte-doux); }
+
+.reglage-videos { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 16px 0 8px; }
+.reglage-videos label { margin: 0; }
+.reglage-videos input[type="range"] { flex: 1 1 240px; max-width: 420px; accent-color: var(--foret); }
+.valeur-curseur { font-variant-numeric: tabular-nums; min-width: 8ch; }
+
+.zone-schema { overflow-x: auto; margin: 8px 0; }
+.schema { display: block; width: 100%; min-width: 640px; height: auto; }
+.schema text { fill: var(--texte-doux); font-size: 11px; }
+.schema .colonne { fill: var(--texte); font-size: 12px; font-weight: 600; }
+.schema .ratio { font-size: 10px; }
+.schema .titre-noeud { fill: var(--texte); font-size: 13px; font-weight: 600; }
+.schema .lien { fill: none; stroke: var(--filet-fort); stroke-width: 0.75; }
+.schema .noeud { fill: var(--surface); stroke: var(--filet-fort); stroke-width: 1; }
+.schema .noeud-filaire { stroke-dasharray: 4 3; }
+.schema .tuile rect { stroke-width: 1; }
+.schema .tuile-statique rect { fill: var(--surface); stroke: var(--filet-fort); stroke-dasharray: 3 2; }
+.schema .tuile-video rect { fill: var(--video); stroke: var(--video); }
+.schema .lecture { fill: var(--sur-video); }
+.schema .tuile-active { cursor: pointer; }
+.schema .tuile-active:hover rect { stroke: var(--texte); stroke-width: 2; stroke-dasharray: none; }
+.schema .tuile:focus-visible { outline: 2px solid var(--texte); outline-offset: 2px; }
+
+.legende { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; font-size: 14px; }
+.legende span::before { content: ""; display: inline-block; width: 12px; height: 16px; margin-right: 8px; vertical-align: -3px; }
+.legende-video::before { background: var(--video); border: 1px solid var(--video); }
+.legende-statique::before { border: 1px dashed var(--filet-fort); }
+.totaux { margin: 0 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--foret); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--citron); }
+}

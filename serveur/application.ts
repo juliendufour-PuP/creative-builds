@@ -6,6 +6,10 @@ import type http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Requeteur } from "./base.ts";
+import { CONTRAINTES, LEVIERS, NB_CONCEPTS, NB_HOOKS, NB_VIDEOS_DEFAUT } from "./leviers.ts";
+import { calculerGrille } from "./grille.ts";
+import * as lancements from "./lancements.ts";
+import { ErreurMetier } from "./lancements.ts";
 
 export type Acces = "google" | "local";
 
@@ -57,7 +61,40 @@ async function servirFichier(dossierWeb: string, chemin: string, reponse: http.S
   }
 }
 
-async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerResponse, chemin: string, identite: Identite, options: Options) {
+const TAILLE_MAX = 1024 * 1024;
+
+async function lireCorps(requete: http.IncomingMessage): Promise<any> {
+  if (!String(requete.headers["content-type"] ?? "").startsWith("application/json")) throw new ErreurMetier(415, "JSON attendu");
+  const morceaux: Buffer[] = [];
+  let taille = 0;
+  for await (const m of requete) {
+    taille += m.length;
+    if (taille > TAILLE_MAX) throw new ErreurMetier(413, "Corps trop volumineux");
+    morceaux.push(m);
+  }
+  try {
+    const corps = JSON.parse(Buffer.concat(morceaux).toString("utf8") || "{}");
+    if (!corps || typeof corps !== "object" || Array.isArray(corps)) throw new Error();
+    return corps;
+  } catch {
+    throw new ErreurMetier(400, "JSON invalide");
+  }
+}
+
+// Une écriture doit venir de l'interface elle-même : en-tête X-CB posé par le script, jamais depuis un autre site.
+function ecriturePermise(requete: http.IncomingMessage) {
+  return requete.headers["x-cb"] === "1" && requete.headers["sec-fetch-site"] !== "cross-site";
+}
+
+const reglages = () => ({
+  leviers: Object.values(LEVIERS).map((l) => ({ id: l.id, nom: l.nom, placements: l.placements.map(({ id, nom, ratio }) => ({ id, nom, ratio })) })),
+  contraintes: CONTRAINTES,
+  concepts: NB_CONCEPTS,
+  hooks: NB_HOOKS,
+  nb_videos_defaut: NB_VIDEOS_DEFAUT,
+});
+
+async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerResponse, chemin: string, params: URLSearchParams, identite: Identite, options: Options) {
   const repondre = (code: number, corps: unknown) =>
     reponse.writeHead(code, { ...ENTETES, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(corps));
   const methode = requete.method ?? "GET";
@@ -71,8 +108,39 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       return repondre(base ? 200 : 503, { ok: base, base });
     }
     if (chemin === "/api/moi" && methode === "GET") return repondre(200, identite);
+    if (chemin === "/api/reglages" && methode === "GET") return repondre(200, reglages());
+    if (chemin === "/api/grille" && methode === "GET") {
+      const levier = LEVIERS[params.get("levier") ?? ""];
+      const videos = Number(params.get("videos") ?? NB_VIDEOS_DEFAUT);
+      if (!levier) return repondre(400, { erreur: "Levier inconnu" });
+      try {
+        return repondre(200, calculerGrille(levier, videos));
+      } catch {
+        return repondre(400, { erreur: "Nombre de vidéos hors limites" });
+      }
+    }
+
+    if (methode !== "GET" && methode !== "HEAD" && !ecriturePermise(requete)) return repondre(403, { erreur: "Écriture refusée" });
+
+    if (chemin === "/api/lancements") {
+      if (methode === "GET") return repondre(200, { lancements: await lancements.lister(options.base) });
+      if (methode === "POST") return repondre(201, { lancement: await lancements.creer(options.base, identite.email, await lireCorps(requete)) });
+      return repondre(405, { erreur: "Méthode non permise" });
+    }
+    const un = /^\/api\/lancements\/([^/]+)$/.exec(chemin);
+    if (un) {
+      if (methode === "GET") return repondre(200, { lancement: await lancements.lire(options.base, un[1]) });
+      if (methode === "PATCH") return repondre(200, { lancement: await lancements.modifier(options.base, un[1], await lireCorps(requete)) });
+      return repondre(405, { erreur: "Méthode non permise" });
+    }
     return repondre(404, { erreur: "Route inconnue" });
-  } catch (e) {
+  } catch (e: any) {
+    if (e instanceof ErreurMetier) return repondre(e.code, { erreur: e.message, ...(e.champs ? { champs: e.champs } : {}) });
+    // Violations de contraintes SQL : message générique, détail dans les journaux du serveur.
+    if (typeof e?.code === "string" && /^(22|23)/.test(e.code)) {
+      console.error("Données refusées :", e.message);
+      return repondre(400, { erreur: "Données refusées par la base" });
+    }
     console.error("Erreur API :", e);
     return repondre(500, { erreur: "Erreur interne" });
   }
@@ -81,7 +149,7 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
 export function creerApplication(options: Options): http.RequestListener {
   const dossierWeb = path.resolve(options.dossierWeb);
   return (requete, reponse) => {
-    const chemin = new URL(requete.url ?? "/", "http://creative-builds").pathname;
+    const { pathname: chemin, searchParams: params } = new URL(requete.url ?? "/", "http://creative-builds");
     const identite = identifier(requete, options);
     // Sans identité, rien ne répond : ni page, ni fichier, ni API.
     if (!identite) {
@@ -89,7 +157,7 @@ export function creerApplication(options: Options): http.RequestListener {
       return;
     }
     if (chemin.startsWith("/api/")) {
-      traiterApi(requete, reponse, chemin, identite, options).catch(() => reponse.destroy());
+      traiterApi(requete, reponse, chemin, params, identite, options).catch(() => reponse.destroy());
       return;
     }
     if (requete.method !== "GET" && requete.method !== "HEAD") {

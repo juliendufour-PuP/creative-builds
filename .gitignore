@@ -1,4 +1,5 @@
 .env
 emails-autorises.txt
 node_modules/
+.donnees/
 .DS_Store

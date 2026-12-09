@@ -1,17 +1,300 @@
-// Accueil : affiche le compte connecté et signale une base injoignable.
+// Interface de Creative Builds : liste des lancements, réglage d'un lancement et schéma du workflow.
+import { h, api, dateLisible, ETATS } from "./outils.js";
+import { dessinerSchema } from "./schema.js";
+
+const page = document.getElementById("page");
 const compte = document.getElementById("compte");
-const etat = document.getElementById("etat");
+let reglages = null;
 
-async function lire(chemin) {
-  const reponse = await fetch(chemin, { headers: { Accept: "application/json" } });
-  return { ok: reponse.ok, corps: await reponse.json().catch(() => ({})) };
+const cle = (c) => `${c.concept}.${c.hook}.${c.placement}`;
+
+function afficher(...elements) {
+  page.replaceChildren(...elements);
+  page.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 
-try {
-  const moi = await lire("/api/moi");
-  if (moi.ok) compte.textContent = moi.corps.acces === "local" ? `Poste local (${moi.corps.email})` : moi.corps.email;
-  const sante = await lire("/api/sante");
-  if (!sante.ok) etat.textContent = "La base de données ne répond pas. Les lancements ne peuvent pas être chargés.";
-} catch {
-  etat.textContent = "Le serveur ne répond pas. Rechargez la page.";
+const alerte = (message) => h("p", { class: "alerte", role: "alert", texte: message });
+
+async function chargerReglages() {
+  reglages ??= await api("GET", "/api/reglages");
+  return reglages;
 }
+
+// --- Liste des lancements ---
+async function vueListe() {
+  document.title = "Lancements · Creative Builds";
+  const { lancements } = await api("GET", "/api/lancements");
+  const { leviers } = await chargerReglages();
+  const nomLevier = (id) => leviers.find((l) => l.id === id)?.nom ?? id;
+  const titre = h("div", { class: "barre" }, h("h1", { texte: "Lancements" }), h("a", { class: "bouton bouton-principal", href: "#/nouveau", texte: "Créer un lancement" }));
+  if (!lancements.length) {
+    return afficher(
+      titre,
+      h(
+        "section",
+        { class: "carte" },
+        h("h2", { texte: "Commencez votre premier lancement" }),
+        h("p", { texte: "Un lancement produit 27 assets pour un client, un levier et un produit : 3 concepts, 3 hooks par concept, 3 placements par hook." }),
+      ),
+    );
+  }
+  const lignes = lancements.map((l) =>
+    h(
+      "tr",
+      {},
+      h("td", {}, h("a", { href: `#/lancement/${l.id}`, texte: l.client })),
+      h("td", { texte: l.produit }),
+      h("td", { texte: nomLevier(l.levier) }),
+      h("td", {}, h("span", { class: `etat etat-${l.etat}`, texte: ETATS[l.etat] ?? l.etat })),
+      h("td", { texte: l.auteur }),
+      h("td", { texte: dateLisible(l.modifie_le) }),
+    ),
+  );
+  afficher(
+    titre,
+    h(
+      "div",
+      { class: "carte carte-tableau" },
+      h(
+        "table",
+        {},
+        h("thead", {}, h("tr", {}, ...["Client", "Produit", "Levier", "État", "Auteur", "Modifié le"].map((t) => h("th", { scope: "col", texte: t })))),
+        h("tbody", {}, ...lignes),
+      ),
+    ),
+  );
+}
+
+// --- Réglage d'un lancement ---
+async function vueLancement(id) {
+  const { leviers, contraintes, concepts, hooks, nb_videos_defaut } = await chargerReglages();
+  const lancement = id ? (await api("GET", `/api/lancements/${id}`)).lancement : null;
+  const modifiable = !lancement || lancement.etat === "brouillon";
+  document.title = `${lancement ? lancement.client : "Nouveau lancement"} · Creative Builds`;
+
+  const etat = {
+    levier: lancement?.levier ?? leviers[0].id,
+    nbVideos: lancement?.nb_videos ?? nb_videos_defaut,
+    corrections: { ...(lancement?.corrections ?? {}) },
+    base: null,
+  };
+  const levier = () => leviers.find((l) => l.id === etat.levier);
+  const total = () => concepts * hooks * levier().placements.length;
+
+  // Champs
+  const erreurs = new Map();
+  const champ = (nom, libelle, controle, { aide, obligatoire } = {}) => {
+    const idChamp = `champ-${nom.replace(".", "-")}`;
+    controle.id = idChamp;
+    controle.name = nom;
+    if (!modifiable) controle.disabled = true;
+    const erreur = h("p", { class: "erreur-champ", id: `${idChamp}-erreur` });
+    erreurs.set(nom, { erreur, controle });
+    controle.setAttribute("aria-describedby", `${idChamp}-erreur${aide ? ` ${idChamp}-aide` : ""}`);
+    controle.addEventListener("input", () => {
+      erreur.textContent = "";
+      controle.removeAttribute("aria-invalid");
+    });
+    return h(
+      "div",
+      { class: "champ" },
+      h("label", { for: idChamp }, libelle, obligatoire ? h("span", { class: "requis", texte: " (obligatoire)" }) : null),
+      controle,
+      aide ? h("p", { class: "aide", id: `${idChamp}-aide`, texte: aide }) : null,
+      erreur,
+    );
+  };
+
+  const client = h("input", { type: "text", maxlength: 120, valeur: lancement?.client ?? "", placeholder: "Maison Dupont", autocomplete: "off" });
+  const selectLevier = h("select", {}, ...leviers.map((l) => h("option", { value: l.id, texte: l.nom, selected: l.id === etat.levier })));
+  const produit = h("input", { type: "text", maxlength: 500, valeur: lancement?.produit ?? "", placeholder: "Sérum éclat 30 ml" });
+  const objectif = h("input", { type: "text", maxlength: 500, valeur: lancement?.objectif ?? "", placeholder: "Ventes en ligne" });
+  const recommandation = h("textarea", { rows: 6, maxlength: 20000, valeur: lancement?.recommandation ?? "" });
+  const controlesContraintes = contraintes.map((c) => {
+    const valeur = lancement?.contraintes?.[c.cle] ?? "";
+    const controle = c.type === "texte_long" ? h("textarea", { rows: 3, maxlength: 2000, valeur }) : h("input", { type: c.type === "date" ? "date" : "text", maxlength: 2000, valeur });
+    return { cle: c.cle, controle, bloc: champ(`contraintes.${c.cle}`, c.libelle, controle, { aide: c.aide }) };
+  });
+
+  // Schéma et répartition
+  const zoneSchema = h("div", { class: "zone-schema" });
+  const totaux = h("p", { class: "totaux", role: "status" });
+  const curseur = h("input", { type: "range", min: 0, max: total(), step: 1, valeur: etat.nbVideos, id: "curseur-videos", disabled: !modifiable });
+  const valeurCurseur = h("output", { for: "curseur-videos", class: "valeur-curseur" });
+
+  function redessiner() {
+    const cases = etat.base.cases.map((c) => ({ ...c, type: etat.corrections[cle(c)] ?? c.type }));
+    const videos = cases.filter((c) => c.type === "video").length;
+    valeurCurseur.textContent = `${etat.nbVideos} sur ${total()}`;
+    totaux.textContent = `${videos} ${videos > 1 ? "vidéos" : "vidéo"} · ${cases.length - videos} ${cases.length - videos > 1 ? "statiques" : "statique"}`;
+    const precedent = document.activeElement?.getAttribute?.("data-cle");
+    const svg = dessinerSchema({
+      levier: levier(),
+      grille: { cases },
+      produit: produit.value.trim(),
+      concepts,
+      hooks,
+      modifiable,
+      surBascule(emplacement) {
+        const base = etat.base.cases.find((c) => cle(c) === cle(emplacement)).type;
+        const nouveau = emplacement.type === "video" ? "statique" : "video";
+        if (nouveau === base) delete etat.corrections[cle(emplacement)];
+        else etat.corrections[cle(emplacement)] = nouveau;
+        redessiner();
+      },
+    });
+    svg.querySelectorAll(".tuile").forEach((t, i) => t.setAttribute("data-cle", cle(cases[i])));
+    zoneSchema.replaceChildren(svg);
+    if (precedent) svg.querySelector(`[data-cle="${precedent}"]`)?.focus();
+  }
+
+  async function chargerBase() {
+    etat.base = await api("GET", `/api/grille?levier=${encodeURIComponent(etat.levier)}&videos=${etat.nbVideos}`);
+    redessiner();
+  }
+
+  curseur.addEventListener("input", async () => {
+    etat.nbVideos = Number(curseur.value);
+    etat.corrections = {};
+    await chargerBase();
+  });
+  selectLevier.addEventListener("change", async () => {
+    etat.levier = selectLevier.value;
+    etat.corrections = {};
+    curseur.max = total();
+    etat.nbVideos = Math.min(etat.nbVideos, total());
+    curseur.value = etat.nbVideos;
+    await chargerBase();
+  });
+  produit.addEventListener("input", () => etat.base && redessiner());
+
+  // Enregistrement
+  const message = h("p", { class: "message", role: "status" });
+  const enregistrer = h("button", { type: "submit", class: "bouton bouton-principal", texte: "Enregistrer le brouillon" });
+  const formulaire = h(
+    "form",
+    {
+      novalidate: true,
+      async onsubmit(e) {
+        e.preventDefault();
+        message.textContent = "";
+        enregistrer.setAttribute("aria-busy", "true");
+        const corps = {
+          client: client.value,
+          levier: etat.levier,
+          produit: produit.value,
+          objectif: objectif.value,
+          recommandation: recommandation.value,
+          contraintes: Object.fromEntries(controlesContraintes.map((c) => [c.cle, c.controle.value])),
+          nb_videos: etat.nbVideos,
+          corrections: etat.corrections,
+        };
+        try {
+          const reponse = lancement ? await api("PATCH", `/api/lancements/${lancement.id}`, corps) : await api("POST", "/api/lancements", corps);
+          if (!lancement) {
+            sessionStorage.setItem("message", "Brouillon enregistré");
+            location.hash = `#/lancement/${reponse.lancement.id}`;
+            return;
+          }
+          message.textContent = `Brouillon enregistré à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+        } catch (erreur) {
+          let premier = null;
+          for (const [nom, texteErreur] of Object.entries(erreur.champs ?? {})) {
+            const cible = erreurs.get(nom);
+            if (!cible) continue;
+            cible.erreur.textContent = texteErreur;
+            cible.controle.setAttribute("aria-invalid", "true");
+            premier ??= cible.controle;
+          }
+          message.replaceChildren(alerte(premier ? "Certains champs sont à corriger." : erreur.message));
+          premier?.focus();
+        } finally {
+          enregistrer.removeAttribute("aria-busy");
+        }
+      },
+    },
+    h(
+      "section",
+      { class: "carte" },
+      h("h2", { texte: "Le lancement" }),
+      h(
+        "div",
+        { class: "grille-champs" },
+        champ("client", "Client", client, { obligatoire: true }),
+        champ("levier", "Levier", selectLevier, { obligatoire: true }),
+        champ("produit", "Produit", produit, { obligatoire: true, aide: "Un seul produit ou une seule offre par lancement." }),
+        champ("objectif", "Objectif de campagne", objectif, { obligatoire: true }),
+      ),
+      champ("recommandation", "Recommandation de Creative Intelligence", recommandation, { aide: "Collez ici la recommandation telle qu'elle a été rendue." }),
+    ),
+    h(
+      "section",
+      { class: "carte" },
+      h("h2", { texte: "Aperçu du workflow" }),
+      h("p", { class: "aide", texte: "Rien n'est encore produit. Le schéma montre ce que le lancement va créer : 3 concepts, 9 hooks et 27 assets." }),
+      h(
+        "div",
+        { class: "reglage-videos" },
+        h("label", { for: "curseur-videos", texte: "Nombre de vidéos" }),
+        curseur,
+        valeurCurseur,
+      ),
+      zoneSchema,
+      h(
+        "div",
+        { class: "legende" },
+        h("span", { class: "legende-video", texte: "Vidéo" }),
+        h("span", { class: "legende-statique", texte: "Statique" }),
+        totaux,
+      ),
+      modifiable ? h("p", { class: "aide", texte: "Cliquez sur un emplacement pour le basculer entre vidéo et statique. Déplacer le curseur efface ces corrections." }) : null,
+    ),
+    h("section", { class: "carte" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
+    modifiable
+      ? h("div", { class: "actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), message)
+      : h("div", { class: "actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" })),
+  );
+
+  afficher(
+    h(
+      "div",
+      { class: "barre" },
+      h("h1", { texte: lancement ? lancement.client : "Nouveau lancement" }),
+      lancement ? h("span", { class: `etat etat-${lancement.etat}`, texte: ETATS[lancement.etat] ?? lancement.etat }) : null,
+    ),
+    formulaire,
+  );
+  const enAttente = sessionStorage.getItem("message");
+  if (enAttente) {
+    message.textContent = enAttente;
+    sessionStorage.removeItem("message");
+  }
+  await chargerBase();
+}
+
+// --- Navigation ---
+async function naviguer() {
+  const route = location.hash.replace(/^#/, "") || "/";
+  try {
+    const lancement = /^\/lancement\/([0-9a-f-]{36})$/i.exec(route);
+    if (route === "/") await vueListe();
+    else if (route === "/nouveau") await vueLancement(null);
+    else if (lancement) await vueLancement(lancement[1]);
+    else afficher(h("h1", { texte: "Page introuvable" }), h("p", {}, h("a", { href: "#/", texte: "Retour aux lancements" })));
+  } catch (erreur) {
+    const texte =
+      erreur.code === 404 ? "Ce lancement n'existe pas." :
+      erreur.code === 503 || erreur.code === 500 ? "La base de données ne répond pas. Réessayez dans un instant." :
+      "Le serveur ne répond pas. Rechargez la page.";
+    afficher(h("h1", { texte: "Lancements" }), alerte(texte), h("p", {}, h("a", { href: "#/", texte: "Retour aux lancements" })));
+  }
+}
+
+window.addEventListener("hashchange", naviguer);
+api("GET", "/api/moi")
+  .then((moi) => {
+    compte.textContent = moi.acces === "local" ? `Poste local (${moi.email})` : moi.email;
+  })
+  .catch(() => {});
+naviguer();
