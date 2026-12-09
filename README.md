@@ -35,7 +35,7 @@ npm test
 
 ## Sur le VPS
 
-Même montage que QG SEO. Rien n'est encore déployé.
+Même montage que QG SEO. En ligne sur https://studio.preprod-lab.com, derrière connexion Google.
 
 1. Créer `~/creative-builds/.env` à partir de `.env.exemple`. Les secrets se créent sur le VPS et ne sont jamais copiés depuis le poste.
 2. Appliquer les migrations : `bash outils/migrer-vps.sh` (depuis le poste ; passe par `psql` dans le conteneur `supabase-db`, sans mot de passe à manipuler). Puis donner au rôle `creative_builds` son mot de passe et le droit de connexion (voir `migrations/002_role.sql`).
