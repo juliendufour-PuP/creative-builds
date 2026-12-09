@@ -1,0 +1,14 @@
+{
+  "name": "creative-builds",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node serveur/principal.ts",
+    "test": "node --test serveur/*.test.ts",
+    "migrer": "node outils/migrer.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

@@ -1,0 +1,71 @@
+# Creative Builds sur le VPS (dossier ~/creative-builds). Même montage que QG SEO.
+# Accès par tunnel SSH (sans connexion Google) :
+#   ssh -N -L 8096:127.0.0.1:8096 vps-wp   puis http://127.0.0.1:8096
+# Accès public : COMPOSE_PROFILES=public dans .env, identifiants Google dans .env,
+# sous-domaine à déclarer dans le DNS et dans la console Google (URL de retour).
+# Le port 8096 est à vérifier libre sur le VPS avant le premier déploiement.
+name: creative-builds
+
+services:
+  app:
+    build: .
+    image: creative-builds:0.1.0
+    restart: unless-stopped
+    # DATABASE_URL (rôle creative_builds) : créé sur le VPS, jamais copié depuis le poste.
+    env_file: .env
+    ports:
+      - "127.0.0.1:8096:8080"
+    networks: [public, supabase]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+
+  # Seul service joignable par Traefik : rien n'atteint le port identifié sans connexion Google.
+  connexion:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.5
+    profiles: [public]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      OAUTH2_PROXY_PROVIDER: google
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      # 8081 fait confiance à l'adresse e-mail transmise : ce port ne doit jamais être publié.
+      OAUTH2_PROXY_UPSTREAMS: http://app:8081
+      OAUTH2_PROXY_REDIRECT_URL: https://${CB_DOMAINE:-creative-builds.invalid}/oauth2/callback
+      # Ne pas définir email-domain : la valeur « * » ouvrirait l'accès à tout compte Google.
+      OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE: /etc/cb/emails-autorises.txt
+      OAUTH2_PROXY_WHITELIST_DOMAINS: ${CB_DOMAINE:-creative-builds.invalid}
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_COOKIE_NAME: __Host-creativebuilds
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_EXPIRE: 12h
+    volumes:
+      - ./emails-autorises.txt:/etc/cb/emails-autorises.txt:ro
+    networks: [public]
+    depends_on: [app]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=creative-builds_public
+      - traefik.http.routers.creativebuilds.entrypoints=websecure
+      - traefik.http.routers.creativebuilds.rule=Host(`${CB_DOMAINE:-creative-builds.invalid}`)
+      - traefik.http.routers.creativebuilds.tls.certresolver=letsencrypt
+      - traefik.http.routers.creativebuilds.middlewares=creativebuilds-headers
+      - traefik.http.middlewares.creativebuilds-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.creativebuilds-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.creativebuilds-headers.headers.customFrameOptionsValue=DENY
+      - traefik.http.middlewares.creativebuilds-headers.headers.referrerPolicy=strict-origin-when-cross-origin
+      - traefik.http.services.creativebuilds.loadbalancer.server.port=4180
+
+networks:
+  public:
+  supabase:
+    name: supabase_default
+    external: true

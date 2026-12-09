@@ -1,0 +1,2 @@
+# À copier en emails-autorises.txt sur le VPS : une adresse par ligne, seules ces adresses peuvent se connecter.
+prenom.nom@pumpup.fr

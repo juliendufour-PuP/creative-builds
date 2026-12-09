@@ -1,0 +1,4 @@
+.env
+emails-autorises.txt
+node_modules/
+.DS_Store
