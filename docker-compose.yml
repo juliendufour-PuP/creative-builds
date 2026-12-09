@@ -15,11 +15,13 @@ services:
     env_file: .env
     ports:
       - "127.0.0.1:8096:8080"
+    volumes:
+      - fichiers:/donnees/fichiers
     networks: [public, supabase]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 192m
+    mem_limit: 256m
 
   # Seul service joignable par Traefik : rien n'atteint le port identifié sans connexion Google.
   connexion:
@@ -63,6 +65,10 @@ services:
       - traefik.http.middlewares.creativebuilds-headers.headers.customFrameOptionsValue=DENY
       - traefik.http.middlewares.creativebuilds-headers.headers.referrerPolicy=strict-origin-when-cross-origin
       - traefik.http.services.creativebuilds.loadbalancer.server.port=4180
+
+volumes:
+  # Pièces des clients et, plus tard, valises : à inclure dans les sauvegardes du VPS.
+  fichiers:
 
 networks:
   public:

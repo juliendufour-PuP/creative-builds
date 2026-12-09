@@ -38,7 +38,7 @@ npm test
 Même montage que QG SEO. Rien n'est encore déployé.
 
 1. Créer `~/creative-builds/.env` à partir de `.env.exemple` et `emails-autorises.txt` à partir du modèle. Les secrets se créent sur le VPS et ne sont jamais copiés depuis le poste.
-2. Appliquer les migrations avec le rôle propriétaire : `DATABASE_URL_ADMIN=... npm run migrer`. Puis donner au rôle `creative_builds` son mot de passe et le droit de connexion (voir `migrations/002_role.sql`).
+2. Appliquer les migrations : `bash outils/migrer-vps.sh` (depuis le poste ; passe par `psql` dans le conteneur `supabase-db`, sans mot de passe à manipuler). Puis donner au rôle `creative_builds` son mot de passe et le droit de connexion (voir `migrations/002_role.sql`).
 3. Vérifier que le port 8096 est libre, puis déployer depuis le poste : `bash deployer.sh` (le code doit être enregistré dans git).
 4. Accès par tunnel : `ssh -N -L 8096:127.0.0.1:8096 vps-wp`, puis http://127.0.0.1:8096.
 5. Accès public : déclarer le sous-domaine dans le DNS et dans la console Google (URL de retour `/oauth2/callback`), renseigner `CB_DOMAINE` et les identifiants Google dans `.env`, puis `COMPOSE_PROFILES=public`.
