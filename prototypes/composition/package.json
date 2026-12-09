@@ -1,0 +1,11 @@
+{
+  "name": "prototype-composition",
+  "private": true,
+  "type": "module",
+  "description": "JETABLE : prototype du ticket 09, à supprimer une fois la Composition écrite.",
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "playwright-core": "^1.50.0",
+    "satori": "^0.12.0"
+  }
+}

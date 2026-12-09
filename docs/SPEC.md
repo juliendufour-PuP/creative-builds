@@ -163,7 +163,9 @@ Un lancement peut aussi être « En attente d'accord » quand le plafond est att
 ### Composition
 
 - Le texte du hook et le logo ne sont jamais demandés au modèle d'image. L'image générée est sans texte.
-- La technologie de composition (rendu HTML vers image et vers vidéo) reste à choisir par un prototype, avant le ticket correspondant.
+- Technologie retenue après prototype (ticket 09, `prototypes/composition/README.md`) : le gabarit est mis en page par Satori et dessiné en PNG par resvg, sans navigateur ; pour la vidéo, une image transparente par image de la vidéo (hook animé, logo de fin) est posée par ffmpeg. Raisons : même rendu que Chromium sans écran sur l'exemple, pas de navigateur à installer et à isoler sur le VPS, moins de mémoire (environ 0,6 Go contre 0,9 Go au plus haut), images fixes plus rapides. Le gabarit reste décrit indépendamment du moteur, pour pouvoir passer à Chromium si un effet l'exige.
+- Zones de sécurité de Meta (relevées le 09/12/2026) : stories et Reels, 14 % en haut, 35 % en bas, 6 % de chaque côté ; 40 % en bas si un avertissement légal est ajouté ; fil 4:5 sans chiffre officiel (6 % retenus). Elles vivent dans la configuration du levier.
+- Les temps et la mémoire n'ont été mesurés que sur un poste, pas sur le VPS : à mesurer au premier déploiement.
 
 ### Stockage
 
