@@ -19,4 +19,5 @@
 - Fait et vérifié en local : serveur, page d'accueil, tests d'API, refus de toute route sans identité sur le port identifié.
 - Fait et vérifié sur le VPS : migrations 001 à 004 appliquées (`outils/migrer-vps.sh`), rôle `creative_builds` avec mot de passe généré sur place, `.env`, conteneur en bonne santé sur le port local 8096, création d'un lancement et dépôt d'un fichier (données d'essai retirées). Accès par tunnel SSH seulement.
 - Accès : toutes les adresses @pumpup.fr (décision de Julien), côté proxy et côté application. Le proxy n'a encore jamais été démarré : les deux critères sur la connexion Google restent à vérifier.
-- Reste, avec l'accord de Julien : sous-domaine dans le DNS, client OAuth dans la console Google, puis `COMPOSE_PROFILES=public`.
+- Sous-domaine `studio.preprod-lab.com` créé par Julien et renseigné dans le `.env` du VPS, avec le secret de cookie.
+- Reste : identifiant et secret du client OAuth Google dans le `.env` du VPS (adresse de retour `https://studio.preprod-lab.com/oauth2/callback`), puis `COMPOSE_PROFILES=public`.
