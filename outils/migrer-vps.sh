@@ -5,7 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PSQL='docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q'
-faites=$(ssh vps-wp "$PSQL -At -c \"SELECT CASE WHEN to_regclass('creative.schema_migrations') IS NULL THEN '' ELSE (SELECT coalesce(string_agg(version, ' '), '') FROM creative.schema_migrations) END\"")
+faites=""
+if [ "$(ssh vps-wp "$PSQL -At -c \"SELECT to_regclass('creative.schema_migrations') IS NOT NULL\"")" = "t" ]; then
+  faites=$(ssh vps-wp "$PSQL -At -c \"SELECT coalesce(string_agg(version, ' '), '') FROM creative.schema_migrations\"")
+fi
 for fichier in migrations/*.sql; do
   version=$(basename "$fichier" .sql)
   case " $faites " in *" $version "*) continue ;; esac
