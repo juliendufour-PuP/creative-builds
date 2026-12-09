@@ -94,8 +94,7 @@ export function carteElements({ lancement, reglages, modifiable, surSite }) {
         multiple: !regle.unique,
         "aria-label": `${regle.libelle} : ${regle.unique && siennes.length ? "remplacer le fichier" : "déposer un fichier"}`,
       });
-      fichier.addEventListener("change", async () => {
-        const choisis = [...fichier.files];
+      const envoyer = async (choisis) => {
         if (!choisis.length) return;
         signaler("Dépôt en cours…");
         const refuses = [];
@@ -113,8 +112,22 @@ export function carteElements({ lancement, reglages, modifiable, surSite }) {
         await charger();
         const deposes = choisis.length - refuses.length;
         signaler(refuses.length ? refuses.join(" ") : `${deposes} ${deposes > 1 ? "fichiers déposés" : "fichier déposé"}.`, refuses.length > 0);
+      };
+      fichier.addEventListener("change", () => envoyer([...fichier.files]));
+      const invite = regle.unique ? (siennes.length ? "Remplacer le fichier" : "Choisir un fichier") : "Choisir des fichiers";
+      const depot = h("label", { class: "depot" }, fichier, h("span", { class: "bouton", texte: invite }), h("span", { class: "aide", texte: regle.unique ? "ou glissez-le ici" : "ou glissez-les ici" }));
+      depot.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        depot.classList.add("depot-survol");
       });
-      ajouts.push(fichier);
+      depot.addEventListener("dragleave", () => depot.classList.remove("depot-survol"));
+      depot.addEventListener("drop", (e) => {
+        e.preventDefault();
+        depot.classList.remove("depot-survol");
+        const glisses = [...(e.dataTransfer?.files ?? [])];
+        envoyer(regle.unique ? glisses.slice(0, 1) : glisses);
+      });
+      ajouts.push(depot);
     }
     return h(
       "div",
@@ -163,6 +176,7 @@ export function carteMarque({ lancement, modifiable }) {
               onclick() {
                 palette.splice(i, 1);
                 dessinerPalette();
+                zonePalette.dispatchEvent(new Event("input", { bubbles: true }));
               },
             })
           : null,
@@ -177,6 +191,7 @@ export function carteMarque({ lancement, modifiable }) {
             onclick() {
               palette.push("#203b32");
               dessinerPalette();
+              zonePalette.dispatchEvent(new Event("input", { bubbles: true }));
               zonePalette.querySelectorAll('input[type="color"]')[palette.length - 1]?.focus();
             },
           })

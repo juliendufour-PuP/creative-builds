@@ -9,10 +9,54 @@ let reglages = null;
 
 const cle = (c) => `${c.concept}.${c.hook}.${c.placement}`;
 
+// Ce qu'un écran a branché (observateurs) est défait quand on le quitte.
+let nettoyages = [];
+const reduit = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function afficher(...elements) {
-  page.replaceChildren(...elements);
-  page.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
+  nettoyages.splice(0).forEach((f) => f());
+  const poser = () => {
+    page.replaceChildren(...elements);
+    page.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
+  if (document.startViewTransition && !reduit() && !document.hidden) {
+    // Fondu abandonné (onglet masqué, navigation rapide) : l'écran est posé quand même, rien à signaler.
+    const fondu = document.startViewTransition(poser);
+    fondu.ready.catch(() => {});
+    fondu.finished.catch(() => {});
+  } else poser();
+}
+
+const classeEtat = (etat) => `etat etat-${etat}${["brouillon", "valise_prete", "attente_accord"].includes(etat) ? "" : " etat-cours"}`;
+
+// Parcours d'un lancement : six étapes, l'état en base dit laquelle est en cours.
+const ETAPES = ["Brouillon", "Concepts et hooks", "Images de référence", "Déclinaison", "Relecture", "Valise prête"];
+const POSITIONS = {
+  brouillon: [0, ""],
+  concepts_proposes: [1, "à valider"],
+  concepts_valides: [1, "validés"],
+  references_proposees: [2, "à valider"],
+  references_validees: [2, "validées"],
+  declinaison: [3, "en cours"],
+  relecture: [4, ""],
+  valise_prete: [5, ""],
+};
+function parcours(etat) {
+  const position = POSITIONS[etat];
+  if (!position) return null;
+  const [rang, precision] = position;
+  return h(
+    "ol",
+    { class: "parcours", "aria-label": "Étapes du lancement" },
+    ...ETAPES.map((nom, i) =>
+      h(
+        "li",
+        { class: i < rang ? "fait" : null, "aria-current": i === rang ? "step" : null },
+        h("span", {}, nom, i === rang && precision ? h("span", { class: "precision", texte: precision }) : null),
+      ),
+    ),
+  );
 }
 
 const alerte = (message) => h("p", { class: "alerte", role: "alert", texte: message });
@@ -34,7 +78,7 @@ async function vueListe() {
       titre,
       h(
         "section",
-        { class: "carte" },
+        { class: "carte vide" },
         h("h2", { texte: "Commencez votre premier lancement" }),
         h("p", { texte: "Un lancement produit 27 assets pour un client, un levier et un produit : 3 concepts, 3 hooks par concept, 3 placements par hook." }),
       ),
@@ -44,12 +88,12 @@ async function vueListe() {
     h(
       "tr",
       {},
-      h("td", {}, h("a", { href: `#/lancement/${l.id}`, texte: l.client })),
-      h("td", { texte: l.produit }),
-      h("td", { texte: nomLevier(l.levier) }),
-      h("td", {}, h("span", { class: `etat etat-${l.etat}`, texte: ETATS[l.etat] ?? l.etat })),
-      h("td", { texte: l.auteur }),
-      h("td", { texte: dateLisible(l.modifie_le) }),
+      h("td", { class: "c-client" }, h("a", { href: `#/lancement/${l.id}`, texte: l.client })),
+      h("td", { class: "c-produit", texte: l.produit }),
+      h("td", { "data-libelle": "Levier", texte: nomLevier(l.levier) }),
+      h("td", { class: "c-etat" }, h("span", { class: classeEtat(l.etat), texte: ETATS[l.etat] ?? l.etat })),
+      h("td", { "data-libelle": "Auteur", texte: l.auteur }),
+      h("td", { class: "c-date", "data-libelle": "Modifié le", texte: dateLisible(l.modifie_le) }),
     ),
   );
   afficher(
@@ -59,7 +103,7 @@ async function vueListe() {
       { class: "carte carte-tableau" },
       h(
         "table",
-        {},
+        { class: "liste" },
         h("thead", {}, h("tr", {}, ...["Client", "Produit", "Levier", "État", "Auteur", "Modifié le"].map((t) => h("th", { scope: "col", texte: t })))),
         h("tbody", {}, ...lignes),
       ),
@@ -125,10 +169,17 @@ async function vueLancement(id) {
   const plafond = h("input", { type: "number", min: 1, max: 10000, step: 1, valeur: lancement?.plafond ?? plafond_defaut, inputmode: "decimal" });
   const estimations = h("tbody", {});
   const depense = h("p", { class: "aide", role: "status" });
+  const depassement = h("p", { class: "depassement", role: "status" });
+  let dernier = [0, 0];
   const ligneCout = (libelle, detail, montant, total = false) =>
     h("tr", { class: total ? "ligne-total" : null }, h("th", { scope: "row", texte: libelle }), h("td", { texte: detail }), h("td", { class: "montant", texte: dollars(montant) }));
   function estimer(videos, statiques) {
+    dernier = [videos, statiques];
     const couts = [nb_references * tarifs.image, statiques * tarifs.image, videos * tarifs.video];
+    const somme = couts[0] + couts[1] + couts[2];
+    const limite = Number(plafond.value);
+    depassement.textContent =
+      limite > 0 && somme > limite ? `L'estimation dépasse le plafond de ${dollars(somme - limite)} : la génération s'arrêtera en attendant votre accord.` : "";
     estimations.replaceChildren(
       ligneCout("Images de référence", `${nb_references} images`, couts[0]),
       ligneCout("Assets statiques", `${statiques} ${statiques > 1 ? "images" : "image"}`, couts[1]),
@@ -144,6 +195,7 @@ async function vueLancement(id) {
       })
       .catch(() => {});
   chargerDepense();
+  plafond.addEventListener("input", () => estimer(...dernier));
 
   // Schéma et répartition
   const zoneSchema = h("div", { class: "zone-schema" });
@@ -170,6 +222,7 @@ async function vueLancement(id) {
         const nouveau = emplacement.type === "video" ? "statique" : "video";
         if (nouveau === base) delete etat.corrections[cle(emplacement)];
         else etat.corrections[cle(emplacement)] = nouveau;
+        modifie();
         redessiner();
       },
     });
@@ -200,6 +253,9 @@ async function vueLancement(id) {
 
   // Enregistrement
   const message = h("p", { class: "message", role: "status" });
+  const modifie = () => {
+    if (modifiable) message.textContent = "Modifications non enregistrées";
+  };
   const enregistrer = h("button", { type: "submit", class: "bouton bouton-principal", texte: "Enregistrer le brouillon" });
   const formulaire = h(
     "form",
@@ -229,6 +285,7 @@ async function vueLancement(id) {
             return;
           }
           chargerDepense();
+          message.classList.remove("alerte");
           message.textContent = `Brouillon enregistré à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
         } catch (erreur) {
           let premier = null;
@@ -248,7 +305,7 @@ async function vueLancement(id) {
     },
     h(
       "section",
-      { class: "carte" },
+      { class: "carte", id: "partie-lancement" },
       h("h2", { texte: "Le lancement" }),
       h(
         "div",
@@ -264,7 +321,7 @@ async function vueLancement(id) {
     marque.element,
     h(
       "section",
-      { class: "carte" },
+      { class: "carte", id: "partie-workflow" },
       h("h2", { texte: "Aperçu du workflow" }),
       h("p", { class: "aide", texte: "Rien n'est encore produit. Le schéma montre ce que le lancement va créer : 3 concepts, 9 hooks et 27 assets." }),
       h(
@@ -284,10 +341,10 @@ async function vueLancement(id) {
       ),
       modifiable ? h("p", { class: "aide", texte: "Cliquez sur un emplacement pour le basculer entre vidéo et statique. Déplacer le curseur efface ces corrections." }) : null,
     ),
-    h("section", { class: "carte" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
+    h("section", { class: "carte", id: "partie-contraintes" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
     h(
       "section",
-      { class: "carte" },
+      { class: "carte", id: "partie-budget" },
       h("h2", { texte: "Budget" }),
       h("p", { class: "aide", texte: "Estimation avant génération, selon la répartition choisie. La génération s'arrête au plafond et attend votre accord pour continuer." }),
       h(
@@ -297,12 +354,49 @@ async function vueLancement(id) {
         estimations,
       ),
       h("p", { class: "aide", texte: "Tarifs estimés, pas encore mesurés sur une valise réelle. La rédaction des concepts et des hooks n'est pas comptée." }),
+      depassement,
       h("div", { class: "champ champ-court" }, champ("plafond", "Plafond de dépense, en dollars", plafond)),
       depense,
     ),
     modifiable
-      ? h("div", { class: "actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), message)
-      : h("div", { class: "actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" })),
+      ? h("div", { class: "actions barre-actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), message)
+      : h("div", { class: "actions barre-actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" })),
+  );
+  elements.id = "partie-elements";
+  marque.element.id = "partie-marque";
+  // Les éléments du client s'enregistrent à chaque ajout : ils ne comptent pas comme une modification en attente.
+  formulaire.addEventListener("input", (e) => {
+    if (!elements.contains(e.target)) modifie();
+  });
+
+  // Sommaire : aller à une partie, et savoir laquelle on lit.
+  const parties = [...formulaire.querySelectorAll("section.carte")];
+  const entrees = new Map(
+    parties.map((partie) => [
+      partie,
+      h("button", {
+        type: "button",
+        texte: partie.querySelector("h2").textContent,
+        onclick() {
+          partie.setAttribute("tabindex", "-1");
+          partie.scrollIntoView({ behavior: reduit() ? "auto" : "smooth", block: "start" });
+          partie.focus({ preventScroll: true });
+        },
+      }),
+    ]),
+  );
+  const sommaire = h("nav", { class: "sommaire", "aria-label": "Parties du lancement" }, ...entrees.values());
+  const observateur = new IntersectionObserver(
+    (vues) => {
+      for (const vue of vues) {
+        if (!vue.isIntersecting) continue;
+        for (const [partie, entree] of entrees) {
+          if (partie === vue.target) entree.setAttribute("aria-current", "true");
+          else entree.removeAttribute("aria-current");
+        }
+      }
+    },
+    { rootMargin: "-15% 0px -75% 0px" },
   );
 
   afficher(
@@ -310,10 +404,13 @@ async function vueLancement(id) {
       "div",
       { class: "barre" },
       h("h1", { texte: lancement ? lancement.client : "Nouveau lancement" }),
-      lancement ? h("span", { class: `etat etat-${lancement.etat}`, texte: ETATS[lancement.etat] ?? lancement.etat }) : null,
+      lancement ? h("span", { class: classeEtat(lancement.etat), texte: ETATS[lancement.etat] ?? lancement.etat }) : null,
     ),
-    formulaire,
+    parcours(lancement?.etat ?? "brouillon"),
+    h("div", { class: "atelier" }, sommaire, formulaire),
   );
+  parties.forEach((partie) => observateur.observe(partie));
+  nettoyages.push(() => observateur.disconnect());
   const enAttente = sessionStorage.getItem("message");
   if (enAttente) {
     message.textContent = enAttente;
