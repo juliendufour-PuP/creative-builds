@@ -34,4 +34,4 @@ const base = await ouvrirBase();
 http
   .createServer(creerApplication({ base, acces: "local", dossierWeb, dossierFichiers, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL }))
   .listen(PORT, HOTE, () => console.log(`Creative Builds écoute sur http://${HOTE}:${PORT}`));
-http.createServer(creerApplication({ base, acces: "google", dossierWeb, dossierFichiers })).listen(PORT_IDENTIFIE, HOTE);
+http.createServer(creerApplication({ base, acces: "google", dossierWeb, dossierFichiers, domaineAdresses: process.env.CB_DOMAINE_ADRESSES || undefined })).listen(PORT_IDENTIFIE, HOTE);

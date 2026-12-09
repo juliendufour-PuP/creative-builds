@@ -123,7 +123,7 @@ La version 1 livre un seul workflow, le SMA (publicités Meta). Les workflows SE
 
 ### Socle
 
-- Même socle que QG SEO : serveur Node en TypeScript, base PostgreSQL du Supabase auto-hébergé sur le VPS dans un schéma dédié, connexion Google par proxy d'authentification avec liste d'adresses autorisées, déploiement par script, service derrière Traefik.
+- Même socle que QG SEO : serveur Node en TypeScript, base PostgreSQL du Supabase auto-hébergé sur le VPS dans un schéma dédié, connexion Google par proxy d'authentification, ouverte à toutes les adresses @pumpup.fr (décision du 09/12/2026, à la place d'une liste d'adresses nommées), déploiement par script, service derrière Traefik.
 - Dossier local : `Projets/Apps/creative-builds` (décision de Julien du 09/12/2026). Dépôt GitHub privé à créer.
 - Les secrets (clés FLORA et Claude, accès à la base) sont créés sur le VPS dans le fichier d'environnement. Ils ne figurent ni dans le dépôt ni dans le coffre.
 

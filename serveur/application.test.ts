@@ -13,8 +13,8 @@ const baseEnPanne = { query: async () => { throw new Error("base injoignable"); 
 
 const serveurs: http.Server[] = [];
 
-async function demarrer(acces: Acces, base: any = baseDisponible) {
-  const serveur = http.createServer(creerApplication({ base, acces, dossierWeb: DOSSIER_WEB, dossierFichiers: "/dev/null/aucun", utilisateurLocal: "poste-local" }));
+async function demarrer(acces: Acces, base: any = baseDisponible, domaineAdresses?: string) {
+  const serveur = http.createServer(creerApplication({ base, acces, dossierWeb: DOSSIER_WEB, dossierFichiers: "/dev/null/aucun", utilisateurLocal: "poste-local", domaineAdresses }));
   serveurs.push(serveur);
   await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
   return `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
@@ -104,4 +104,13 @@ test("en-têtes de sécurité présents", async () => {
   const r = await fetch(`${local}/`);
   assert.match(r.headers.get("content-security-policy") ?? "", /default-src 'none'/);
   assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+});
+
+test("domaine des adresses : seules celles du domaine entrent", async () => {
+  const url = await demarrer("google", baseDisponible, "pumpup.fr");
+  const code = async (email: string) => (await fetch(`${url}/api/moi`, { headers: { "x-forwarded-email": email } })).status;
+  assert.equal(await code("Prenom.Nom@PumpUp.fr"), 200);
+  assert.equal(await code("prenom.nom@gmail.com"), 401);
+  assert.equal(await code("prenom.nom@pumpup.fr.exemple.com"), 401);
+  assert.equal(await code("prenom.nom@faux-pumpup.fr"), 401);
 });

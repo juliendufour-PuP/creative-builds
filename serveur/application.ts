@@ -23,6 +23,8 @@ export type Options = {
   // Dossier des fichiers déposés et produits, rangés par lancement.
   dossierFichiers: string;
   utilisateurLocal?: string;
+  // Domaine des adresses admises par la connexion Google (par exemple « pumpup.fr »). Absent : toute adresse transmise par le proxy.
+  domaineAdresses?: string;
   // Lecture du site du client : remplacée par un faux dans les tests.
   lecteur?: Lecteur;
 };
@@ -50,7 +52,9 @@ function identifier(requete: http.IncomingMessage, options: Options): Identite |
   if (options.acces === "local") return { email: options.utilisateurLocal ?? "local", acces: "local" };
   const entete = requete.headers["x-forwarded-email"];
   const email = (Array.isArray(entete) ? entete[0] : entete ?? "").trim().toLowerCase();
-  return ADRESSE.test(email) ? { email, acces: "google" } : null;
+  if (!ADRESSE.test(email)) return null;
+  if (options.domaineAdresses && !email.endsWith(`@${options.domaineAdresses.toLowerCase()}`)) return null;
+  return { email, acces: "google" };
 }
 
 async function servirFichier(dossierWeb: string, chemin: string, reponse: http.ServerResponse) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Envoie Creative Builds sur le VPS (~/creative-builds) et reconstruit le conteneur.
-# Ne touche ni à .env, ni à emails-autorises.txt, ni à la base (les migrations se lancent à part).
+# Ne touche ni à .env, ni à la base (les migrations se lancent à part).
 # Usage, depuis ce dossier : bash deployer.sh
 set -euo pipefail
 cd "$(dirname "$0")"

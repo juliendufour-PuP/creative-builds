@@ -4,18 +4,19 @@
 
 **Bloqué par :** Aucun (peut démarrer tout de suite)
 
-**Statut :** en cours (partie locale faite le 09/12/2026 ; reste le VPS)
+**Statut :** en cours (déployé sur le VPS par tunnel le 09/12/2026 ; reste l'accès public)
 
 - [x] L'application démarre en local avec une seule commande et répond sur une page d'accueil
 - [ ] Sur le VPS, la page n'est accessible qu'après connexion Google avec une adresse autorisée
 - [ ] Une adresse non autorisée est refusée, et aucune route ne répond sans connexion
-- [ ] Le schéma de base dédié existe et se crée par migration
+- [x] Le schéma de base dédié existe et se crée par migration
 - [x] Un test d'API vérifie l'accueil et le refus d'accès, avec le lanceur de tests de Node
 - [x] Les secrets sont lus dans le fichier d'environnement du VPS et ne figurent pas dans le dépôt
 - [x] Le script de déploiement est documenté dans le README
 
 ## État au 09/12/2026
 
-- Fait et vérifié en local : serveur, page d'accueil, 12 tests d'API, refus de toute route sans identité sur le port identifié.
-- Écrit mais pas encore exécuté : les deux migrations et leur lanceur (pas de PostgreSQL disponible sur le poste), le Dockerfile, le compose et le script de déploiement.
-- Reste, avec l'accord de Julien : port libre sur le VPS, fichier d'environnement et adresses autorisées, migrations, déploiement, sous-domaine et console Google.
+- Fait et vérifié en local : serveur, page d'accueil, tests d'API, refus de toute route sans identité sur le port identifié.
+- Fait et vérifié sur le VPS : migrations 001 à 004 appliquées (`outils/migrer-vps.sh`), rôle `creative_builds` avec mot de passe généré sur place, `.env`, conteneur en bonne santé sur le port local 8096, création d'un lancement et dépôt d'un fichier (données d'essai retirées). Accès par tunnel SSH seulement.
+- Accès : toutes les adresses @pumpup.fr (décision de Julien), côté proxy et côté application. Le proxy n'a encore jamais été démarré : les deux critères sur la connexion Google restent à vérifier.
+- Reste, avec l'accord de Julien : sous-domaine dans le DNS, client OAuth dans la console Google, puis `COMPOSE_PROFILES=public`.

@@ -13,6 +13,9 @@ services:
     restart: unless-stopped
     # DATABASE_URL (rôle creative_builds) : créé sur le VPS, jamais copié depuis le poste.
     env_file: .env
+    environment:
+      # Second contrôle, dans l'application : une adresse d'un autre domaine est refusée même si le proxy la laissait passer.
+      CB_DOMAINE_ADRESSES: pumpup.fr
     ports:
       - "127.0.0.1:8096:8080"
     volumes:
@@ -35,8 +38,8 @@ services:
       # 8081 fait confiance à l'adresse e-mail transmise : ce port ne doit jamais être publié.
       OAUTH2_PROXY_UPSTREAMS: http://app:8081
       OAUTH2_PROXY_REDIRECT_URL: https://${CB_DOMAINE:-creative-builds.invalid}/oauth2/callback
-      # Ne pas définir email-domain : la valeur « * » ouvrirait l'accès à tout compte Google.
-      OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE: /etc/cb/emails-autorises.txt
+      # Toutes les adresses @pumpup.fr entrent (décision de Julien, 09/12/2026). Jamais « * » : tout compte Google entrerait.
+      OAUTH2_PROXY_EMAIL_DOMAINS: pumpup.fr
       OAUTH2_PROXY_WHITELIST_DOMAINS: ${CB_DOMAINE:-creative-builds.invalid}
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
@@ -45,8 +48,6 @@ services:
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_COOKIE_EXPIRE: 12h
-    volumes:
-      - ./emails-autorises.txt:/etc/cb/emails-autorises.txt:ro
     networks: [public]
     depends_on: [app]
     read_only: true

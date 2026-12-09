@@ -31,13 +31,13 @@ npm test
 
 - Port 8080, « local » : poste de développement ou tunnel SSH. Les en-têtes d'identité n'y sont pas crus.
 - Port 8081, « google » : joint seulement par le proxy de connexion Google. Sans adresse transmise, rien ne répond. Ce port ne doit jamais être publié.
-- Les adresses autorisées sont dans `emails-autorises.txt` sur le VPS (modèle : `emails-autorises.exemple.txt`).
+- Toutes les adresses @pumpup.fr peuvent se connecter (réglé dans `docker-compose.yml`, côté proxy et côté application).
 
 ## Sur le VPS
 
 Même montage que QG SEO. Rien n'est encore déployé.
 
-1. Créer `~/creative-builds/.env` à partir de `.env.exemple` et `emails-autorises.txt` à partir du modèle. Les secrets se créent sur le VPS et ne sont jamais copiés depuis le poste.
+1. Créer `~/creative-builds/.env` à partir de `.env.exemple`. Les secrets se créent sur le VPS et ne sont jamais copiés depuis le poste.
 2. Appliquer les migrations : `bash outils/migrer-vps.sh` (depuis le poste ; passe par `psql` dans le conteneur `supabase-db`, sans mot de passe à manipuler). Puis donner au rôle `creative_builds` son mot de passe et le droit de connexion (voir `migrations/002_role.sql`).
 3. Vérifier que le port 8096 est libre, puis déployer depuis le poste : `bash deployer.sh` (le code doit être enregistré dans git).
 4. Accès par tunnel : `ssh -N -L 8096:127.0.0.1:8096 vps-wp`, puis http://127.0.0.1:8096.
