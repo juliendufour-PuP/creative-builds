@@ -4,13 +4,13 @@
 
 **Bloqué par :** 02 Créer un lancement
 
-**Statut :** ready-for-agent
+**Statut :** fait en local (non déployé)
 
-- [ ] Le plafond s'affiche et se modifie sur le lancement
-- [ ] Le coût estimé d'une étape s'affiche avant qu'elle soit lancée
-- [ ] Chaque génération enregistre fournisseur, modèle, coût estimé et coût réel
-- [ ] Une génération qui ferait dépasser le plafond n'est pas lancée
-- [ ] La reprise après accord est tracée (qui, quand, nouveau plafond)
-- [ ] Une nouvelle tentative avec la même clé d'idempotence n'est pas comptée deux fois
-- [ ] Tests unitaires du Budget : estimation, cumul, blocage, absence de double facturation
-- [ ] Tests d'API : arrêt au plafond puis reprise après accord
+- [x] Le plafond s'affiche et se modifie sur le lancement
+- [x] Le coût estimé d'une étape s'affiche avant qu'elle soit lancée
+- [x] Chaque génération enregistre fournisseur, modèle, coût estimé et coût réel
+- [x] Une génération qui ferait dépasser le plafond n'est pas lancée
+- [x] La reprise après accord est tracée (qui, quand, nouveau plafond)
+- [x] Une nouvelle tentative avec la même clé d'idempotence n'est pas comptée deux fois
+- [x] Tests unitaires du Budget : estimation, cumul, blocage, absence de double facturation
+- [x] Tests d'API : arrêt au plafond puis reprise après accord

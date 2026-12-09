@@ -8,8 +8,11 @@ import path from "node:path";
 import type { Requeteur } from "./base.ts";
 import { CONTRAINTES, LEVIERS, NB_CONCEPTS, NB_HOOKS, NB_VIDEOS_DEFAUT } from "./leviers.ts";
 import { calculerGrille } from "./grille.ts";
+import { ErreurMetier } from "./erreurs.ts";
 import * as lancements from "./lancements.ts";
-import { ErreurMetier } from "./lancements.ts";
+import * as budget from "./budget.ts";
+import * as pieces from "./pieces.ts";
+import { composerResume, ErreurLecture, lireSite, type Lecteur } from "./lecture-site.ts";
 
 export type Acces = "google" | "local";
 
@@ -17,7 +20,11 @@ export type Options = {
   base: Requeteur;
   acces: Acces;
   dossierWeb: string;
+  // Dossier des fichiers déposés et produits, rangés par lancement.
+  dossierFichiers: string;
   utilisateurLocal?: string;
+  // Lecture du site du client : remplacée par un faux dans les tests.
+  lecteur?: Lecteur;
 };
 
 export type Identite = { email: string; acces: Acces };
@@ -33,7 +40,11 @@ export const ENTETES = {
   "Referrer-Policy": "no-referrer",
 };
 
+// Un fichier déposé n'exécute rien, même ouvert seul dans un onglet (un SVG peut contenir du script).
+const ENTETES_FICHIER = { ...ENTETES, "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
+
 const ADRESSE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/;
+const TAILLE_MAX_JSON = 1024 * 1024;
 
 function identifier(requete: http.IncomingMessage, options: Options): Identite | null {
   if (options.acces === "local") return { email: options.utilisateurLocal ?? "local", acces: "local" };
@@ -61,19 +72,41 @@ async function servirFichier(dossierWeb: string, chemin: string, reponse: http.S
   }
 }
 
-const TAILLE_MAX = 1024 * 1024;
+async function servirPiece(options: Options, id: string, reponse: http.ServerResponse) {
+  try {
+    const f = await pieces.fichier(options.base, options.dossierFichiers, id);
+    const contenu = await readFile(f.chemin);
+    reponse
+      .writeHead(200, {
+        ...ENTETES_FICHIER,
+        "Content-Type": f.mime,
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(f.nom)}`,
+        "Cache-Control": "private, max-age=300",
+      })
+      .end(contenu);
+  } catch {
+    reponse.writeHead(404, ENTETES).end("Introuvable");
+  }
+}
 
-async function lireCorps(requete: http.IncomingMessage): Promise<any> {
-  if (!String(requete.headers["content-type"] ?? "").startsWith("application/json")) throw new ErreurMetier(415, "JSON attendu");
+async function lireOctets(requete: http.IncomingMessage, max: number, messageTrop: string): Promise<Buffer> {
   const morceaux: Buffer[] = [];
   let taille = 0;
   for await (const m of requete) {
     taille += m.length;
-    if (taille > TAILLE_MAX) throw new ErreurMetier(413, "Corps trop volumineux");
+    if (taille > max) throw new ErreurMetier(413, messageTrop);
     morceaux.push(m);
   }
+  return Buffer.concat(morceaux);
+}
+
+const estJson = (requete: http.IncomingMessage) => String(requete.headers["content-type"] ?? "").startsWith("application/json");
+
+async function lireCorps(requete: http.IncomingMessage): Promise<any> {
+  if (!estJson(requete)) throw new ErreurMetier(415, "JSON attendu");
+  const octets = await lireOctets(requete, TAILLE_MAX_JSON, "Corps trop volumineux");
   try {
-    const corps = JSON.parse(Buffer.concat(morceaux).toString("utf8") || "{}");
+    const corps = JSON.parse(octets.toString("utf8") || "{}");
     if (!corps || typeof corps !== "object" || Array.isArray(corps)) throw new Error();
     return corps;
   } catch {
@@ -92,20 +125,57 @@ const reglages = () => ({
   concepts: NB_CONCEPTS,
   hooks: NB_HOOKS,
   nb_videos_defaut: NB_VIDEOS_DEFAUT,
+  plafond_defaut: budget.PLAFOND_DEFAUT,
+  tarifs: budget.TARIFS,
+  nb_references: budget.NB_REFERENCES,
+  pieces: Object.entries(pieces.TYPES_PIECES).map(([type, r]) => ({ type, ...r })),
+  formats_acceptes: pieces.FORMATS_ACCEPTES,
+  taille_max_fichier: pieces.TAILLE_MAX_FICHIER,
 });
+
+// Lit le site du client et enregistre le résumé de marque et la palette proposés.
+// Si une charte est fournie, c'est elle qui prime : la palette déjà saisie n'est pas remplacée.
+async function lireLeSite(options: Options, id: string) {
+  const lancement = await lancements.lire(options.base, id);
+  const liste = await pieces.lister(options.base, id);
+  const site = liste.find((p) => p.type === "site");
+  if (!site) throw new ErreurMetier(400, "Ajoutez d'abord l'adresse du site du client.");
+  const charte = liste.some((p) => p.type === "charte");
+  const actuelle = lancement.marque ?? {};
+  const lu_le = new Date().toISOString();
+  try {
+    const lecture = await (options.lecteur ?? lireSite)(site.url);
+    const marque = {
+      resume: composerResume(lecture),
+      palette: charte && actuelle.palette?.length ? actuelle.palette : lecture.couleurs,
+      palette_site: lecture.couleurs,
+      images: lecture.images,
+      source: "site",
+      charte,
+      lu_le,
+    };
+    return { lu: true, lancement: await lancements.enregistrerMarque(options.base, id, marque) };
+  } catch (e) {
+    if (!(e instanceof ErreurLecture)) console.error("Lecture du site :", e);
+    const message = e instanceof ErreurLecture ? e.message : "Le site n'a pas pu être lu.";
+    const marque = { resume: actuelle.resume ?? "", palette: actuelle.palette ?? [], ...actuelle, erreur: message, lu_le };
+    return { lu: false, message: `${message} Saisissez le résumé et la palette à la main.`, lancement: await lancements.enregistrerMarque(options.base, id, marque) };
+  }
+}
 
 async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerResponse, chemin: string, params: URLSearchParams, identite: Identite, options: Options) {
   const repondre = (code: number, corps: unknown) =>
     reponse.writeHead(code, { ...ENTETES, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(corps));
   const methode = requete.method ?? "GET";
+  const { base, dossierFichiers } = options;
   try {
     if (chemin === "/api/sante" && methode === "GET") {
-      let base = false;
+      let ok = false;
       try {
-        await options.base.query("SELECT 1 FROM creative.schema_migrations LIMIT 1");
-        base = true;
+        await base.query("SELECT 1 FROM creative.schema_migrations LIMIT 1");
+        ok = true;
       } catch {}
-      return repondre(base ? 200 : 503, { ok: base, base });
+      return repondre(ok ? 200 : 503, { ok, base: ok });
     }
     if (chemin === "/api/moi" && methode === "GET") return repondre(200, identite);
     if (chemin === "/api/reglages" && methode === "GET") return repondre(200, reglages());
@@ -114,7 +184,8 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       const videos = Number(params.get("videos") ?? NB_VIDEOS_DEFAUT);
       if (!levier) return repondre(400, { erreur: "Levier inconnu" });
       try {
-        return repondre(200, calculerGrille(levier, videos));
+        const grille = calculerGrille(levier, videos);
+        return repondre(200, { ...grille, estimations: budget.estimer(grille) });
       } catch {
         return repondre(400, { erreur: "Nombre de vidéos hors limites" });
       }
@@ -123,15 +194,44 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
     if (methode !== "GET" && methode !== "HEAD" && !ecriturePermise(requete)) return repondre(403, { erreur: "Écriture refusée" });
 
     if (chemin === "/api/lancements") {
-      if (methode === "GET") return repondre(200, { lancements: await lancements.lister(options.base) });
-      if (methode === "POST") return repondre(201, { lancement: await lancements.creer(options.base, identite.email, await lireCorps(requete)) });
+      if (methode === "GET") return repondre(200, { lancements: await lancements.lister(base) });
+      if (methode === "POST") return repondre(201, { lancement: await lancements.creer(base, identite.email, await lireCorps(requete)) });
       return repondre(405, { erreur: "Méthode non permise" });
     }
-    const un = /^\/api\/lancements\/([^/]+)$/.exec(chemin);
-    if (un) {
-      if (methode === "GET") return repondre(200, { lancement: await lancements.lire(options.base, un[1]) });
-      if (methode === "PATCH") return repondre(200, { lancement: await lancements.modifier(options.base, un[1], await lireCorps(requete)) });
-      return repondre(405, { erreur: "Méthode non permise" });
+
+    const piece = /^\/api\/pieces\/([^/]+)$/.exec(chemin);
+    if (piece) {
+      if (methode !== "DELETE") return repondre(405, { erreur: "Méthode non permise" });
+      await pieces.supprimer(base, dossierFichiers, piece[1]);
+      return repondre(200, { ok: true });
+    }
+
+    const route = /^\/api\/lancements\/([^/]+)(?:\/([a-z]+))?$/.exec(chemin);
+    if (route) {
+      const [, id, suite] = route;
+      if (!suite) {
+        if (methode === "GET") return repondre(200, { lancement: await lancements.lire(base, id) });
+        if (methode === "PATCH") return repondre(200, { lancement: await lancements.modifier(base, id, await lireCorps(requete)) });
+        return repondre(405, { erreur: "Méthode non permise" });
+      }
+      if (suite === "budget" && methode === "GET") {
+        const lancement = await lancements.lire(base, id);
+        return repondre(200, { ...(await budget.etatBudget(base, id)), estimations: lancement.estimations, accords: await budget.accords(base, id) });
+      }
+      if (suite === "accord" && methode === "POST") return repondre(200, await budget.accorder(base, id, identite.email, await lireCorps(requete)));
+      if (suite === "pieces" && methode === "GET") return repondre(200, { pieces: await pieces.lister(base, id), manque: await pieces.manque(base, id) });
+      if (suite === "pieces" && methode === "POST") {
+        const ajoutee = estJson(requete)
+          ? await pieces.ajouterLien(base, dossierFichiers, id, identite.email, await lireCorps(requete))
+          : await pieces.ajouterFichier(base, dossierFichiers, id, identite.email, {
+              type: params.get("type"),
+              nom: params.get("nom") ?? "",
+              contenu: await lireOctets(requete, pieces.TAILLE_MAX_FICHIER, "Ce fichier dépasse 20 Mo."),
+            });
+        return repondre(201, { piece: ajoutee, manque: await pieces.manque(base, id) });
+      }
+      if (suite === "lecture" && methode === "POST") return repondre(200, await lireLeSite(options, id));
+      return repondre(404, { erreur: "Route inconnue" });
     }
     return repondre(404, { erreur: "Route inconnue" });
   } catch (e: any) {
@@ -162,6 +262,11 @@ export function creerApplication(options: Options): http.RequestListener {
     }
     if (requete.method !== "GET" && requete.method !== "HEAD") {
       reponse.writeHead(405, { ...ENTETES, Allow: "GET, HEAD" }).end();
+      return;
+    }
+    const fichier = /^\/fichiers\/([^/]+)$/.exec(chemin);
+    if (fichier) {
+      servirPiece(options, fichier[1], reponse).catch(() => reponse.destroy());
       return;
     }
     servirFichier(dossierWeb, chemin, reponse).catch(() => reponse.destroy());

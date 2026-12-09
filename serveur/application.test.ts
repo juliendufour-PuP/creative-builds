@@ -14,7 +14,7 @@ const baseEnPanne = { query: async () => { throw new Error("base injoignable"); 
 const serveurs: http.Server[] = [];
 
 async function demarrer(acces: Acces, base: any = baseDisponible) {
-  const serveur = http.createServer(creerApplication({ base, acces, dossierWeb: DOSSIER_WEB, utilisateurLocal: "poste-local" }));
+  const serveur = http.createServer(creerApplication({ base, acces, dossierWeb: DOSSIER_WEB, dossierFichiers: "/dev/null/aucun", utilisateurLocal: "poste-local" }));
   serveurs.push(serveur);
   await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
   return `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;

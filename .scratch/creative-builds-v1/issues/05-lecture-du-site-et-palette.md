@@ -4,11 +4,11 @@
 
 **Bloqué par :** 04 Pièces du client
 
-**Statut :** ready-for-agent
+**Statut :** fait en local (non déployé)
 
-- [ ] Le résumé de marque (offre, ton, arguments) s'affiche et se modifie
-- [ ] Une palette est proposée quand aucune charte n'est fournie ; avec une charte, c'est elle qui prime
-- [ ] Le créateur corrige chaque couleur de la palette, et la correction est enregistrée
-- [ ] Si le site ne peut pas être lu, le créateur est prévenu et peut saisir le résumé et la palette à la main
-- [ ] La lecture du site passe par une interface remplaçable par un faux dans les tests
-- [ ] Tests d'API : lecture réussie, site illisible, correction de la palette
+- [x] Le résumé de marque (offre, ton, arguments) s'affiche et se modifie
+- [x] Une palette est proposée quand aucune charte n'est fournie ; avec une charte, c'est elle qui prime
+- [x] Le créateur corrige chaque couleur de la palette, et la correction est enregistrée
+- [x] Si le site ne peut pas être lu, le créateur est prévenu et peut saisir le résumé et la palette à la main
+- [x] La lecture du site passe par une interface remplaçable par un faux dans les tests
+- [x] Tests d'API : lecture réussie, site illisible, correction de la palette

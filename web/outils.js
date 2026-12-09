@@ -35,6 +35,20 @@ export async function api(methode, chemin, corps) {
   return donnees;
 }
 
+// Dépôt d'un fichier tel quel : le serveur reconnaît le format à son contenu.
+export async function deposer(chemin, fichier) {
+  const reponse = await fetch(chemin, { method: "POST", headers: { Accept: "application/json", "X-CB": "1", "Content-Type": "application/octet-stream" }, body: fichier });
+  const donnees = await reponse.json().catch(() => ({}));
+  if (!reponse.ok) {
+    const erreur = new Error(donnees.erreur ?? (reponse.status === 413 ? "Ce fichier dépasse 20 Mo." : "Le dépôt a échoué."));
+    erreur.code = reponse.status;
+    throw erreur;
+  }
+  return donnees;
+}
+
+export const dollars = (n) => `${Number(n).toFixed(2).replace(".", ",")} $`;
+
 const formatDate = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const dateLisible = (iso) => (iso ? formatDate.format(new Date(iso)) : "");
 

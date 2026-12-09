@@ -154,3 +154,44 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-color-scheme: dark) {
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--citron); }
 }
+
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+.libelle { font-size: 14px; font-weight: 600; margin-bottom: 4px; color: var(--texte); }
+.message.alerte { color: var(--alerte); }
+.manque { font-weight: 600; margin: 12px 0 0; }
+.manque:empty { display: none; }
+
+input[type="url"], input[type="number"] {
+  width: 100%;
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--texte);
+}
+input[type="file"] { font: inherit; font-size: 14px; max-width: 100%; }
+.champ-court { max-width: 280px; margin-top: 16px; }
+.champ-court .champ { margin-bottom: 8px; }
+
+.blocs-pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; margin-top: 8px; }
+.bloc-pieces { padding: 16px 0; border-top: 1px solid var(--filet); min-width: 0; }
+.pieces { list-style: none; margin: 0 0 12px; padding: 0; }
+.pieces li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.nom-piece { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.vignette { width: 40px; height: 40px; object-fit: contain; border: 1px solid var(--filet); background: #fff; flex: none; }
+.ajout-lien { display: flex; gap: 8px; margin-bottom: 8px; }
+.ajout-lien input { flex: 1; min-width: 0; }
+.bouton-discret { padding: 4px 12px; font-size: 13px; }
+
+.palette { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.couleur { display: inline-flex; align-items: center; gap: 8px; }
+.couleur input[type="color"] { width: 40px; height: 40px; padding: 0; border: 1px solid var(--filet-fort); background: none; cursor: pointer; }
+.code-couleur { font-size: 14px; font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, monospace; }
+
+.couts { max-width: 560px; margin: 12px 0; }
+.couts th, .couts td { padding: 8px 12px 8px 0; }
+.couts tbody th { font-size: 15px; font-weight: 400; color: var(--texte); }
+.couts .montant { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; }
+.couts .ligne-total th, .couts .ligne-total td { font-weight: 600; border-bottom: 0; }
+.actions-marque { margin: 12px 0 16px; }

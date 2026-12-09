@@ -1,5 +1,6 @@
 // Interface de Creative Builds : liste des lancements, réglage d'un lancement et schéma du workflow.
-import { h, api, dateLisible, ETATS } from "./outils.js";
+import { h, api, dateLisible, dollars, ETATS } from "./outils.js";
+import { carteElements, carteMarque } from "./client.js";
 import { dessinerSchema } from "./schema.js";
 
 const page = document.getElementById("page");
@@ -68,7 +69,8 @@ async function vueListe() {
 
 // --- Réglage d'un lancement ---
 async function vueLancement(id) {
-  const { leviers, contraintes, concepts, hooks, nb_videos_defaut } = await chargerReglages();
+  const tousReglages = await chargerReglages();
+  const { leviers, contraintes, concepts, hooks, nb_videos_defaut, tarifs, nb_references, plafond_defaut } = tousReglages;
   const lancement = id ? (await api("GET", `/api/lancements/${id}`)).lancement : null;
   const modifiable = !lancement || lancement.etat === "brouillon";
   document.title = `${lancement ? lancement.client : "Nouveau lancement"} · Creative Builds`;
@@ -117,6 +119,32 @@ async function vueLancement(id) {
     return { cle: c.cle, controle, bloc: champ(`contraintes.${c.cle}`, c.libelle, controle, { aide: c.aide }) };
   });
 
+  // Éléments du client, marque, budget
+  const marque = carteMarque({ lancement, modifiable });
+  const elements = carteElements({ lancement, reglages: tousReglages, modifiable, surSite: () => marque.lireSiVide() });
+  const plafond = h("input", { type: "number", min: 1, max: 10000, step: 1, valeur: lancement?.plafond ?? plafond_defaut, inputmode: "decimal" });
+  const estimations = h("tbody", {});
+  const depense = h("p", { class: "aide", role: "status" });
+  const ligneCout = (libelle, detail, montant, total = false) =>
+    h("tr", { class: total ? "ligne-total" : null }, h("th", { scope: "row", texte: libelle }), h("td", { texte: detail }), h("td", { class: "montant", texte: dollars(montant) }));
+  function estimer(videos, statiques) {
+    const couts = [nb_references * tarifs.image, statiques * tarifs.image, videos * tarifs.video];
+    estimations.replaceChildren(
+      ligneCout("Images de référence", `${nb_references} images`, couts[0]),
+      ligneCout("Assets statiques", `${statiques} ${statiques > 1 ? "images" : "image"}`, couts[1]),
+      ligneCout("Assets vidéo", `${videos} ${videos > 1 ? "vidéos" : "vidéo"}`, couts[2]),
+      ligneCout("Total estimé", "", couts[0] + couts[1] + couts[2], true),
+    );
+  }
+  const chargerDepense = () =>
+    lancement &&
+    api("GET", `/api/lancements/${lancement.id}/budget`)
+      .then((b) => {
+        depense.textContent = `Déjà dépensé : ${dollars(b.depense)} sur ${dollars(b.plafond)}.${b.attente_accord ? " Le plafond est atteint : la génération attend votre accord." : ""}`;
+      })
+      .catch(() => {});
+  chargerDepense();
+
   // Schéma et répartition
   const zoneSchema = h("div", { class: "zone-schema" });
   const totaux = h("p", { class: "totaux", role: "status" });
@@ -127,6 +155,7 @@ async function vueLancement(id) {
     const cases = etat.base.cases.map((c) => ({ ...c, type: etat.corrections[cle(c)] ?? c.type }));
     const videos = cases.filter((c) => c.type === "video").length;
     valeurCurseur.textContent = `${etat.nbVideos} sur ${total()}`;
+    estimer(videos, cases.length - videos);
     totaux.textContent = `${videos} ${videos > 1 ? "vidéos" : "vidéo"} · ${cases.length - videos} ${cases.length - videos > 1 ? "statiques" : "statique"}`;
     const precedent = document.activeElement?.getAttribute?.("data-cle");
     const svg = dessinerSchema({
@@ -189,6 +218,8 @@ async function vueLancement(id) {
           contraintes: Object.fromEntries(controlesContraintes.map((c) => [c.cle, c.controle.value])),
           nb_videos: etat.nbVideos,
           corrections: etat.corrections,
+          plafond: Number(plafond.value),
+          marque: marque.valeur(),
         };
         try {
           const reponse = lancement ? await api("PATCH", `/api/lancements/${lancement.id}`, corps) : await api("POST", "/api/lancements", corps);
@@ -197,6 +228,7 @@ async function vueLancement(id) {
             location.hash = `#/lancement/${reponse.lancement.id}`;
             return;
           }
+          chargerDepense();
           message.textContent = `Brouillon enregistré à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
         } catch (erreur) {
           let premier = null;
@@ -228,6 +260,8 @@ async function vueLancement(id) {
       ),
       champ("recommandation", "Recommandation de Creative Intelligence", recommandation, { aide: "Collez ici la recommandation telle qu'elle a été rendue." }),
     ),
+    elements,
+    marque.element,
     h(
       "section",
       { class: "carte" },
@@ -251,6 +285,21 @@ async function vueLancement(id) {
       modifiable ? h("p", { class: "aide", texte: "Cliquez sur un emplacement pour le basculer entre vidéo et statique. Déplacer le curseur efface ces corrections." }) : null,
     ),
     h("section", { class: "carte" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
+    h(
+      "section",
+      { class: "carte" },
+      h("h2", { texte: "Budget" }),
+      h("p", { class: "aide", texte: "Estimation avant génération, selon la répartition choisie. La génération s'arrête au plafond et attend votre accord pour continuer." }),
+      h(
+        "table",
+        { class: "couts" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", texte: "Étape" }), h("th", { scope: "col", texte: "Volume" }), h("th", { scope: "col", class: "montant", texte: "Coût estimé" }))),
+        estimations,
+      ),
+      h("p", { class: "aide", texte: "Tarifs estimés, pas encore mesurés sur une valise réelle. La rédaction des concepts et des hooks n'est pas comptée." }),
+      h("div", { class: "champ champ-court" }, champ("plafond", "Plafond de dépense, en dollars", plafond)),
+      depense,
+    ),
     modifiable
       ? h("div", { class: "actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), message)
       : h("div", { class: "actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" })),

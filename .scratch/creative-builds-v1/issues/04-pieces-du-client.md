@@ -4,11 +4,11 @@
 
 **Bloqué par :** 02 Créer un lancement
 
-**Statut :** ready-for-agent
+**Statut :** fait en local (non déployé)
 
-- [ ] Le site et le logo sont exigés avant de pouvoir quitter le brouillon
-- [ ] Chaque pièce porte son type : site, réseau social, contenu, logo, charte, capture
-- [ ] Les fichiers déposés se revoient, se remplacent et se suppriment
-- [ ] Les types et tailles de fichiers refusés sont signalés clairement
-- [ ] Aucun fichier n'est servi sans connexion Google
-- [ ] Tests d'API : dépôt, liste, suppression, refus d'un fichier non accepté, refus d'accès sans connexion
+- [ ] Le site et le logo sont exigés avant de pouvoir quitter le brouillon (ce qui manque est calculé et affiché ; le blocage lui-même se pose avec la sortie du brouillon, ticket 06)
+- [x] Chaque pièce porte son type : site, réseau social, contenu, logo, charte, capture
+- [x] Les fichiers déposés se revoient, se remplacent et se suppriment
+- [x] Les types et tailles de fichiers refusés sont signalés clairement
+- [x] Aucun fichier n'est servi sans connexion Google
+- [x] Tests d'API : dépôt, liste, suppression, refus d'un fichier non accepté, refus d'accès sans connexion

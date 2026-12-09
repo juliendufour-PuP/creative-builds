@@ -10,6 +10,7 @@ const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dossierWeb = path.join(RACINE, "web");
 const HOTE = process.env.HOTE ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 8080);
+const dossierFichiers = process.env.CB_DOSSIER_FICHIERS ?? path.join(RACINE, ".donnees", "fichiers");
 const PORT_IDENTIFIE = Number(process.env.PORT_IDENTIFIE ?? 8081); // Jamais publié : seul le proxy de connexion Google le joint.
 
 // Sans DATABASE_URL (poste de développement) : base embarquée dans .donnees/, migrations appliquées au démarrage.
@@ -31,6 +32,6 @@ async function ouvrirBase(): Promise<Requeteur> {
 const base = await ouvrirBase();
 
 http
-  .createServer(creerApplication({ base, acces: "local", dossierWeb, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL }))
+  .createServer(creerApplication({ base, acces: "local", dossierWeb, dossierFichiers, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL }))
   .listen(PORT, HOTE, () => console.log(`Creative Builds écoute sur http://${HOTE}:${PORT}`));
-http.createServer(creerApplication({ base, acces: "google", dossierWeb })).listen(PORT_IDENTIFIE, HOTE);
+http.createServer(creerApplication({ base, acces: "google", dossierWeb, dossierFichiers })).listen(PORT_IDENTIFIE, HOTE);
