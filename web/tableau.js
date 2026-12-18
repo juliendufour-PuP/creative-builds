@@ -204,6 +204,7 @@ export function vueTableau({ lancement, nbConcepts = 3, nbHooks = 3 }) {
           { class: "surtitre" },
           `Hook ${k.rang}`,
           sc ? h("span", { class: `badge-style badge-${sc.style}`, texte: sc.style === "ugc" ? "UGC" : "Affiche" }) : null,
+          m?.source === "depot" && m.video ? h("span", { class: "badge-style badge-ugc", texte: "Vidéo déposée", title: m.nom_depot ?? "" }) : null,
           m?.essais > 1 ? h("span", { class: "version", texte: `version ${m.essais}` }) : null,
         ),
         k.texte ? h("h4", { texte: `« ${k.texte} »` }) : h("p", { class: "detail", texte: "À rédiger" }),

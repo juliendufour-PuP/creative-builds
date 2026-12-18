@@ -20,6 +20,9 @@ export type Moyens = { redacteur: Redacteur | null | undefined; rendeur: Rendeur
 const IMAGES = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/gif"]);
 const NB_PHOTOS_MAX = 3;
 const EN_COURS = ["en_attente", "scenario", "rendu"];
+export const TAILLE_MAX_VIDEO = 200 * 1024 * 1024;
+// Un MP4 (ou MOV) commence par une boîte « ftyp » : c'est ce qui est contrôlé, pas le nom du fichier.
+export const estMp4 = (o: Buffer) => o.length > 12 && o.toString("latin1", 4, 8) === "ftyp";
 
 // File d'attente du poste : une vidéo à la fois (le rendu occupe Chrome et le processeur).
 type Tache = { id: string; concept: number; hook: number; moyens: Moyens; base: Requeteur };
@@ -56,7 +59,7 @@ export async function disponibilite(m: Moyens) {
 export async function lister(base: Requeteur, id: string) {
   await lancements.lire(base, id);
   const r = await base.query(
-    "SELECT concept, hook, etat, consigne, scenario, fichier, message, essais, duree_ms, modifie_le FROM creative.motions WHERE lancement = $1 ORDER BY concept, hook",
+    "SELECT concept, hook, etat, consigne, scenario, fichier, message, essais, duree_ms, source, nom_depot, modifie_le FROM creative.motions WHERE lancement = $1 ORDER BY concept, hook",
     [id],
   );
   const motions = r.rows.map((m) => ({
@@ -138,7 +141,7 @@ async function produire(t: Tache) {
     const relatif = `motion/c${t.concept}-h${t.hook}-${Date.now()}.mp4`;
     await mkdir(path.join(moyens.dossierFichiers, t.id, "motion"), { recursive: true });
     await moyens.rendeur.rendre(projet, path.join(moyens.dossierFichiers, t.id, relatif), (p) => progres.set(cle, p));
-    await etat(base, t, { etat: "pret", fichier: relatif, duree_ms: Date.now() - debut, message: "" });
+    await etat(base, t, { etat: "pret", fichier: relatif, duree_ms: Date.now() - debut, message: "", source: "hyperframes", nom_depot: null });
     if (ligne.fichier && ligne.fichier !== relatif) await rm(path.join(moyens.dossierFichiers, t.id, ligne.fichier), { force: true });
   } catch (e) {
     const message = e instanceof ErreurRendu || e instanceof ErreurRedaction || e instanceof ErreurMetier ? e.message : "La vidéo n'a pas pu être produite.";
@@ -184,6 +187,45 @@ export async function regenerer(base: Requeteur, moyens: Moyens, id: string, con
   if (!r.rows.length) throw new ErreurMetier(409, "Cette vidéo est déjà en cours de production.");
   planifier({ id, concept: c, hook: k, moyens, base });
   return lister(base, id);
+}
+
+// Vidéo faite hors de l'application (Veo, montage…), déposée sur un hook : elle remplace la vidéo du hook.
+export async function deposer(base: Requeteur, dossierFichiers: string, id: string, conceptTexte: string, hookTexte: string, contenu: Buffer, nom: string) {
+  const c = rang(conceptTexte, NB_CONCEPTS);
+  const k = rang(hookTexte, NB_HOOKS);
+  await exigerValide(base, id);
+  if (!estMp4(contenu)) throw new ErreurMetier(415, "Déposez une vidéo au format MP4.");
+  const avant = (await base.query("SELECT fichier FROM creative.motions WHERE lancement = $1 AND concept = $2 AND hook = $3", [id, c, k])).rows[0];
+  const relatif = `motion/c${c}-h${k}-${Date.now()}.mp4`;
+  await mkdir(path.join(dossierFichiers, id, "motion"), { recursive: true });
+  await writeFile(path.join(dossierFichiers, id, relatif), contenu);
+  const r = await base.query(
+    `INSERT INTO creative.motions (lancement, concept, hook, etat, fichier, source, nom_depot) VALUES ($1, $2, $3, 'pret', $4, 'depot', $5)
+     ON CONFLICT (lancement, concept, hook) DO UPDATE SET etat = 'pret', fichier = $4, source = 'depot', nom_depot = $5, scenario = NULL, message = '', duree_ms = NULL, modifie_le = now()
+       WHERE creative.motions.etat IN ('pret', 'echec')
+     RETURNING concept`,
+    [id, c, k, relatif, nom.trim().slice(0, 200) || null],
+  );
+  if (!r.rows.length) {
+    await rm(path.join(dossierFichiers, id, relatif), { force: true });
+    throw new ErreurMetier(409, "Cette vidéo est en cours de production : attendez la fin pour en déposer une autre.");
+  }
+  if (avant?.fichier && avant.fichier !== relatif) await rm(path.join(dossierFichiers, id, avant.fichier), { force: true });
+  return lister(base, id);
+}
+
+// Import : vidéos prêtes venues d'un autre poste, avec leurs fichiers (déjà contrôlés par echange.ts).
+export async function recreer(base: Requeteur, dossierFichiers: string, id: string, videos: { concept: number; hook: number; contenu: Buffer; scenario: unknown; consigne: string; essais: number; source: string; nom_depot: string | null }[]) {
+  for (const v of videos) {
+    const relatif = `motion/c${v.concept}-h${v.hook}-${Date.now()}.mp4`;
+    await mkdir(path.join(dossierFichiers, id, "motion"), { recursive: true });
+    await writeFile(path.join(dossierFichiers, id, relatif), v.contenu);
+    await base.query(
+      `INSERT INTO creative.motions (lancement, concept, hook, etat, fichier, scenario, consigne, essais, source, nom_depot)
+       VALUES ($1, $2, $3, 'pret', $4, $5::jsonb, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
+      [id, v.concept, v.hook, relatif, v.scenario ? JSON.stringify(v.scenario) : null, v.consigne, v.essais, v.source, v.nom_depot],
+    );
+  }
 }
 
 // Fichier d'une vidéo prête, pour la servir.

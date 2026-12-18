@@ -1,7 +1,7 @@
 // Export et import d'un lancement : un fichier JSON qui passe d'un poste à l'autre (réglages, marque,
 // pièces du client avec leurs fichiers, concepts et hooks). Le budget dépensé ne suit pas.
-// Les vidéos motion design suivent pour mémoire (état, scénario, consigne), sans leurs fichiers MP4 :
-// l'import ne les recrée pas, « Générer les vidéos » les refait sur le poste qui importe.
+// Les vidéos prêtes suivent avec leur fichier MP4 (rendues par HyperFrames ou déposées) : l'import les recrée
+// quand les concepts sont validés. Les autres (en échec, en cours) suivent pour mémoire seulement.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Requeteur } from "./base.ts";
@@ -37,6 +37,15 @@ export async function exporter(base: Requeteur, dossier: string, id: string) {
   }
   const { concepts: liste_concepts } = await concepts.lister(base, id);
   const { motions } = await motion.lister(base, id);
+  const videos = new Map<string, string>();
+  for (const m of motions as any[]) {
+    if (m.etat !== "pret" || !m.fichier) continue;
+    try {
+      videos.set(`${m.concept}-${m.hook}`, (await readFile(path.join(dossier, id, m.fichier))).toString("base64"));
+    } catch {
+      // Fichier disparu du poste : la vidéo suit pour mémoire, sans fichier.
+    }
+  }
   const liste_notes = await notes.lister(base, id);
   return {
     format: FORMAT,
@@ -73,7 +82,10 @@ export async function exporter(base: Requeteur, dossier: string, id: string) {
       consigne: m.consigne,
       scenario: m.scenario,
       essais: m.essais,
+      source: m.source,
+      nom_depot: m.nom_depot,
       modifie_le: m.modifie_le,
+      video: videos.get(`${m.concept}-${m.hook}`),
     })),
     notes: liste_notes.map((n: any) => ({ texte: n.texte, x: n.x, y: n.y, couleur: n.couleur, auteur: n.auteur })),
   };
@@ -122,13 +134,31 @@ function lireImport(d: any) {
     };
   });
 
+  // Vidéos prêtes, avec un vrai MP4 : une vidéo illisible est laissée de côté, sans bloquer l'import.
+  const videos = etat !== "concepts_valides" ? [] : (Array.isArray(d.motions) ? d.motions : []).flatMap((m: any) => {
+    if (m?.etat !== "pret" || typeof m.video !== "string") return [];
+    if (!Number.isInteger(m.concept) || m.concept < 1 || m.concept > NB_CONCEPTS || !Number.isInteger(m.hook) || m.hook < 1 || m.hook > NB_HOOKS) return [];
+    const contenu = Buffer.from(m.video, "base64");
+    if (contenu.length > motion.TAILLE_MAX_VIDEO || !motion.estMp4(contenu)) return [];
+    return [{
+      concept: m.concept,
+      hook: m.hook,
+      contenu,
+      scenario: m.scenario && typeof m.scenario === "object" ? m.scenario : null,
+      consigne: typeof m.consigne === "string" ? m.consigne.slice(0, 500) : "",
+      essais: Number.isInteger(m.essais) && m.essais >= 0 ? m.essais : 1,
+      source: m.source === "depot" ? "depot" : "hyperframes",
+      nom_depot: typeof m.nom_depot === "string" ? m.nom_depot.slice(0, 200) : null,
+    }];
+  });
+
   const marque: Record<string, unknown> = {};
   if (l.marque && typeof l.marque === "object") for (const cle of CLES_MARQUE) if (l.marque[cle] !== undefined) marque[cle] = l.marque[cle];
-  return { l, elements, etat, concepts: lus, marque };
+  return { l, elements, etat, concepts: lus, marque, videos };
 }
 
 export async function importer(base: Requeteur, dossier: string, auteur: string, donnees: unknown) {
-  const { l, elements, etat, concepts: lus, marque } = lireImport(donnees);
+  const { l, elements, etat, concepts: lus, marque, videos } = lireImport(donnees);
   // Mêmes contrôles qu'une saisie : un champ refusé arrête l'import avant toute écriture.
   const cree = await lancements.creer(base, auteur, {
     client: l.client,
@@ -170,6 +200,7 @@ export async function importer(base: Requeteur, dossier: string, auteur: string,
       ],
     );
   }
+  await motion.recreer(base, dossier, id, videos);
   await notes.recreer(base, id, auteur, (donnees as any)?.notes);
   return lancements.lire(base, id);
 }

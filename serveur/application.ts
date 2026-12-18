@@ -303,6 +303,10 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
     if (motions) {
       const [, id, c, k, video] = motions;
       if (video) {
+        if (methode === "POST") {
+          const contenu = await lireOctets(requete, motion.TAILLE_MAX_VIDEO, "Cette vidéo dépasse 200 Mo.");
+          return repondre(200, await motion.deposer(base, dossierFichiers, id, c, k, contenu, params.get("nom") ?? ""));
+        }
         if (methode !== "GET") return repondre(405, { erreur: "Méthode non permise" });
         const fichier = await motion.fichierVideo(base, dossierFichiers, id, c, k);
         let nom: string | undefined;

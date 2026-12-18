@@ -2,6 +2,8 @@
 // Le Claude Code du poste écrit chaque scénario, HyperFrames rend la vidéo sur le poste, sans frais.
 import { h, api } from "./outils.js";
 
+const TAILLE_MAX_VIDEO = 200 * 1024 * 1024;
+
 const LIBELLES = {
   en_attente: "En attente",
   scenario: "Claude écrit le scénario",
@@ -120,8 +122,38 @@ export function carteMotion({ lancement }) {
       media = lecteur;
     } else media = h("div", { class: "motion-vide", "aria-hidden": "true" });
     const detail =
-      etat === "echec" ? h("p", { class: "aide", texte: m.message }) : etat === "pret" && m.scenario ? h("p", { class: "aide motion-appel", texte: `${m.scenario.style === "ugc" ? "Format UGC (sous-titres du créateur) · " : ""}Fin : ${m.scenario.appel}` }) : null;
-    let actions = null;
+      etat === "echec" ? h("p", { class: "aide", texte: m.message }) :
+      etat === "pret" && m.source === "depot" ? h("p", { class: "aide motion-appel", texte: `Vidéo déposée${m.nom_depot ? ` : ${m.nom_depot}` : ""}` }) :
+      etat === "pret" && m.scenario ? h("p", { class: "aide motion-appel", texte: `${m.scenario.style === "ugc" ? "Format UGC (sous-titres du créateur) · " : ""}Fin : ${m.scenario.appel}` }) : null;
+    // Vidéo faite ailleurs (Veo, montage…) : déposée sur le hook, elle remplace la vidéo actuelle.
+    const fichier = h("input", { type: "file", accept: "video/mp4,video/quicktime,.mp4,.mov", class: "masque", "aria-label": `Déposer une vidéo pour le hook : ${k.texte}` });
+    const deposer = h("label", { class: "bouton bouton-discret" }, fichier, h("span", { texte: "Déposer une vidéo" }));
+    fichier.addEventListener("change", async () => {
+      const choisi = fichier.files?.[0];
+      fichier.value = "";
+      if (!choisi) return;
+      if (choisi.size > TAILLE_MAX_VIDEO) return signaler("Cette vidéo dépasse 200 Mo.", true);
+      if (etat === "pret" && !confirm("Cette vidéo remplacera celle du hook. Continuer ?")) return;
+      deposer.setAttribute("aria-busy", "true");
+      signaler(`Dépôt de « ${choisi.name} »…`);
+      try {
+        const reponse = await fetch(`${base}/motions/${c.rang}/${k.rang}/video?nom=${encodeURIComponent(choisi.name)}`, {
+          method: "POST",
+          headers: { Accept: "application/json", "X-CB": "1", "Content-Type": "application/octet-stream" },
+          body: choisi,
+        });
+        const donnees = await reponse.json().catch(() => ({}));
+        if (!reponse.ok) throw new Error(donnees.erreur ?? "Le dépôt a échoué.");
+        lecteurs.delete(cle);
+        dessiner(donnees);
+        signaler(`Vidéo déposée sur le concept ${c.rang}, hook ${k.rang}.`);
+      } catch (e) {
+        signaler(e.message, true);
+      } finally {
+        deposer.removeAttribute("aria-busy");
+      }
+    });
+    let actions = EN_COURS.includes(etat) ? null : h("div", { class: "motion-actions" }, deposer);
     if (etat === "pret" || etat === "echec") {
       const zone = h("textarea", { rows: 2, maxlength: 500, placeholder: "Facultatif : ce qu'il faut changer (rythme, texte, fond…)", "aria-label": `Consigne pour la nouvelle version : ${k.texte}` });
       const bloc = h("div", { class: "motion-consigne", hidden: !consignesOuvertes.has(cle) }, zone);
@@ -151,7 +183,7 @@ export function carteMotion({ lancement }) {
         },
       });
       const telecharger = etat === "pret" && m.video ? h("a", { class: "bouton", href: `${m.video}&telecharger=1`, download: "", texte: "Télécharger le MP4" }) : null;
-      actions = h("div", { class: "motion-actions" }, bloc, refaire, telecharger);
+      actions = h("div", { class: "motion-actions" }, bloc, refaire, telecharger, deposer);
     }
     return h("article", { class: "motion", "data-cle": cle }, media, titre, statut, detail, actions);
   }

@@ -159,6 +159,8 @@ test("génération : 9 vidéos produites, scénario enregistré, vidéo servie a
   assert.equal(exporte.motions.length, 9);
   assert.equal(exporte.motions.find((x: any) => x.concept === 2 && x.hook === 3).scenario.scenes[0].texte, "Hook 2.3");
   assert.equal(exporte.motions[0].fichier, undefined);
+  // Le fichier part avec l'export ; le faux rendu n'est pas un vrai MP4, l'import le laissera de côté.
+  assert.ok(exporte.motions[0].video);
   // Relancer ne refait pas les vidéos prêtes.
   const avant = rendu.etat.html.length;
   await essai.appeler("POST", `/api/lancements/${id}/motions`);
@@ -231,4 +233,39 @@ test("rouvrir les concepts validés, redemander un concept avec une consigne : s
   assert.ok(liste.filter((m: any) => m.concept === 3).every((m: any) => m.scenario.style === "ugc"));
   assert.equal(liste.find((m: any) => m.concept === 1 && m.hook === 1).scenario.style, "affiche");
   assert.ok(rendu.etat.html.slice(-3).every((h) => h.includes('class="sous-titre"')));
+});
+
+// Début d'un vrai MP4 : une boîte « ftyp ».
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(32, 1)]);
+
+test("vidéo déposée sur un hook, puis export et import avec les fichiers", async () => {
+  const id = await valide();
+  // Pas un MP4 : refusé.
+  assert.equal((await essai.deposer(`/api/lancements/${id}/motions/3/1/video?nom=x.mp4`, Buffer.from("pas une vidéo"), "application/octet-stream")).code, 415);
+  const r = await essai.deposer(`/api/lancements/${id}/motions/3/1/video?nom=${encodeURIComponent("ugc-hook-1.mp4")}`, MP4, "application/octet-stream");
+  assert.equal(r.code, 200, JSON.stringify(r.corps));
+  const m = r.corps.motions.find((x: any) => x.concept === 3 && x.hook === 1);
+  assert.equal(m.etat, "pret");
+  assert.equal(m.source, "depot");
+  assert.equal(m.nom_depot, "ugc-hook-1.mp4");
+  const servie = await fetch(essai.url + m.video);
+  assert.equal(servie.status, 200);
+  assert.deepEqual(Buffer.from(await servie.arrayBuffer()), MP4);
+
+  // L'export emporte le fichier, l'import le recrée sur l'autre lancement.
+  const exporte = (await essai.appeler("GET", `/api/lancements/${id}/export`)).corps;
+  const ligne = exporte.motions.find((x: any) => x.concept === 3 && x.hook === 1);
+  assert.equal(Buffer.from(ligne.video, "base64").toString("latin1", 4, 8), "ftyp");
+  const importe = await essai.appeler("POST", "/api/lancements/import", exporte);
+  assert.equal(importe.code, 201, JSON.stringify(importe.corps));
+  const recrees = (await essai.appeler("GET", `/api/lancements/${importe.corps.lancement.id}/motions`)).corps.motions;
+  assert.equal(recrees.length, 1);
+  assert.equal(recrees[0].source, "depot");
+  const copie = await fetch(essai.url + recrees[0].video);
+  assert.deepEqual(Buffer.from(await copie.arrayBuffer()), MP4);
+});
+
+test("dépôt refusé tant que les concepts ne sont pas validés", async () => {
+  const l = (await essai.appeler("POST", "/api/lancements", LANCEMENT)).corps.lancement;
+  assert.equal((await essai.deposer(`/api/lancements/${l.id}/motions/1/1/video`, MP4, "application/octet-stream")).code, 409);
 });
