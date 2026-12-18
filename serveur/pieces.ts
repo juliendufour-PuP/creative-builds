@@ -30,6 +30,10 @@ const FORMATS: { mime: string; extension: string; reconnu: (o: Buffer) => boolea
 
 export const FORMATS_ACCEPTES = "PNG, JPEG, GIF, WebP, SVG ou PDF";
 
+// Le contenu est-il d'un format accepté ? (sert aussi à contrôler un import avant d'écrire quoi que ce soit)
+export const formatAccepte = (contenu: Buffer) => FORMATS.some((f) => f.reconnu(contenu));
+export const typePiece = (type: unknown) => (typeof type === "string" ? TYPES_PIECES[type] : undefined);
+
 const COLONNES = "id, lancement, type, url, fichier, nom, mime, taille, ajoutee_par, cree_le";
 
 async function exigerBrouillon(base: Requeteur, lancement: string) {

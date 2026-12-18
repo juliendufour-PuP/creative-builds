@@ -337,3 +337,11 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-d
 .fiche-concept dt { font-weight: 600; color: var(--texte-doux); }
 .fiche-concept dd { margin: 0; }
 .schema .noeud-plein { stroke: var(--accent); stroke-width: 1.25; }
+
+/* --- Import et export --- */
+.masque { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+label.bouton { position: relative; cursor: pointer; }
+label.bouton:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.bouton[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+.barre .actions { margin-top: 0; }
+.alerte-import { margin-bottom: 12px; }

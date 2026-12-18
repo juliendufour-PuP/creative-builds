@@ -14,6 +14,7 @@ import * as budget from "./budget.ts";
 import * as pieces from "./pieces.ts";
 import { composerResume, ErreurLecture, lireSite, type Lecteur } from "./lecture-site.ts";
 import * as concepts from "./concepts.ts";
+import * as echange from "./echange.ts";
 import type { Redacteur } from "./redaction.ts";
 
 export type Acces = "google" | "local";
@@ -111,9 +112,9 @@ async function lireOctets(requete: http.IncomingMessage, max: number, messageTro
 
 const estJson = (requete: http.IncomingMessage) => String(requete.headers["content-type"] ?? "").startsWith("application/json");
 
-async function lireCorps(requete: http.IncomingMessage): Promise<any> {
+async function lireCorps(requete: http.IncomingMessage, max = TAILLE_MAX_JSON): Promise<any> {
   if (!estJson(requete)) throw new ErreurMetier(415, "JSON attendu");
-  const octets = await lireOctets(requete, TAILLE_MAX_JSON, "Corps trop volumineux");
+  const octets = await lireOctets(requete, max, max === TAILLE_MAX_JSON ? "Corps trop volumineux" : "Ce fichier est trop volumineux pour être importé.");
   try {
     const corps = JSON.parse(octets.toString("utf8") || "{}");
     if (!corps || typeof corps !== "object" || Array.isArray(corps)) throw new Error();
@@ -214,6 +215,12 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       return repondre(405, { erreur: "Méthode non permise" });
     }
 
+    if (chemin === "/api/lancements/import") {
+      if (methode !== "POST") return repondre(405, { erreur: "Méthode non permise" });
+      const donnees = await lireCorps(requete, echange.TAILLE_MAX_IMPORT);
+      return repondre(201, { lancement: await echange.importer(base, dossierFichiers, identite.email, donnees) });
+    }
+
     const piece = /^\/api\/pieces\/([^/]+)$/.exec(chemin);
     if (piece) {
       if (methode !== "DELETE") return repondre(405, { erreur: "Méthode non permise" });
@@ -249,6 +256,19 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
         if (methode === "GET") return repondre(200, { lancement: await lancements.lire(base, id) });
         if (methode === "PATCH") return repondre(200, { lancement: await lancements.modifier(base, id, await lireCorps(requete)) });
         return repondre(405, { erreur: "Méthode non permise" });
+      }
+      if (suite === "export" && methode === "GET") {
+        const contenu = await echange.exporter(base, dossierFichiers, id);
+        const date = new Date().toISOString().slice(0, 10);
+        const nom = `Lancement - ${contenu.lancement.client} - ${date}.json`.replace(/[\u0000-\u001f\\/:*?"<>|]/g, " ");
+        return reponse
+          .writeHead(200, {
+            ...ENTETES,
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": `attachment; filename="lancement.json"; filename*=UTF-8''${encodeURIComponent(nom)}`,
+            "Cache-Control": "no-store",
+          })
+          .end(JSON.stringify(contenu));
       }
       if (suite === "budget" && methode === "GET") {
         const lancement = await lancements.lire(base, id);

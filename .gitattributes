@@ -1,0 +1,16 @@
+# Fins de ligne : les scripts Mac en LF, les scripts Windows en CRLF, quel que soit le poste qui les enregistre.
+*.sh       text eol=lf
+*.command  text eol=lf
+*.ps1      text eol=crlf
+*.cmd      text eol=crlf
+
+# Paquet partagé aux créateurs (outils/paquet.sh) : sans les fichiers de développement ni de déploiement.
+.scratch/          export-ignore
+prototypes/        export-ignore
+Dockerfile         export-ignore
+docker-compose.yml export-ignore
+deployer.sh        export-ignore
+.env.exemple       export-ignore
+outils/            export-ignore
+serveur/*.test.ts  export-ignore
+serveur/_essais.ts export-ignore

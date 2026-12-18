@@ -67,13 +67,47 @@ async function chargerReglages() {
   return reglages;
 }
 
+// Import d'un lancement exporté par un collègue (fichier .json).
+function boutonImport() {
+  const fichier = h("input", { type: "file", accept: ".json,application/json", class: "masque", "aria-label": "Importer un lancement exporté (fichier .json)" });
+  const etiquette = h("label", { class: "bouton" }, fichier, h("span", { texte: "Importer un lancement" }));
+  fichier.addEventListener("change", async () => {
+    const choisi = fichier.files?.[0];
+    if (!choisi) return;
+    etiquette.setAttribute("aria-busy", "true");
+    try {
+      let donnees;
+      try {
+        donnees = JSON.parse(await choisi.text());
+      } catch {
+        throw new Error("Ce fichier n'est pas un lancement exporté de Creative Builds.");
+      }
+      const r = await api("POST", "/api/lancements/import", donnees);
+      sessionStorage.setItem("message", "Lancement importé.");
+      location.hash = `#/lancement/${r.lancement.id}`;
+    } catch (e) {
+      page.querySelector(".alerte-import")?.remove();
+      page.prepend(h("p", { class: "alerte alerte-import", role: "alert", texte: e.message }));
+    } finally {
+      etiquette.removeAttribute("aria-busy");
+      fichier.value = "";
+    }
+  });
+  return etiquette;
+}
+
 // --- Liste des lancements ---
 async function vueListe() {
   document.title = "Lancements · Creative Builds";
   const { lancements } = await api("GET", "/api/lancements");
   const { leviers } = await chargerReglages();
   const nomLevier = (id) => leviers.find((l) => l.id === id)?.nom ?? id;
-  const titre = h("div", { class: "barre" }, h("h1", { texte: "Lancements" }), h("a", { class: "bouton bouton-principal", href: "#/nouveau", texte: "Créer un lancement" }));
+  const titre = h(
+    "div",
+    { class: "barre" },
+    h("h1", { texte: "Lancements" }),
+    h("div", { class: "actions" }, boutonImport(), h("a", { class: "bouton bouton-principal", href: "#/nouveau", texte: "Créer un lancement" })),
+  );
   if (!lancements.length) {
     return afficher(
       titre,
@@ -271,6 +305,10 @@ async function vueLancement(id) {
 
   // Enregistrement
   const message = h("p", { class: "message", role: "status" });
+  // Export : un fichier à envoyer à un collègue, qui l'importe sur son poste.
+  const exporter = lancement
+    ? h("a", { class: "bouton bouton-discret", href: `/api/lancements/${lancement.id}/export`, download: "", texte: "Exporter", title: "Télécharger ce lancement pour l'envoyer à un collègue" })
+    : null;
   const modifie = () => {
     if (!modifiable) return;
     etat.enAttente = true;
@@ -388,8 +426,8 @@ async function vueLancement(id) {
     ),
     modifiable ? concepts_ : null,
     modifiable
-      ? h("div", { class: "actions barre-actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), message)
-      : h("div", { class: "actions barre-actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" })),
+      ? h("div", { class: "actions barre-actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), exporter, message)
+      : h("div", { class: "actions barre-actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), exporter, message),
   );
   elements.id = "partie-elements";
   marque.element.id = "partie-marque";

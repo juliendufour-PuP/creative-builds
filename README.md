@@ -5,6 +5,19 @@ Application interne PumpUp : production de packs de 27 assets publicitaires par 
 - Spécification : [docs/SPEC.md](docs/SPEC.md)
 - Tickets de la version 1 : `.scratch/creative-builds-v1/issues/` (12 tickets, numérotés dans l'ordre des dépendances)
 
+## Installer sur le poste d'un créateur
+
+Pour tester Creative Builds sans rien déployer : chaque créateur l'installe sur son poste et la rédaction passe par son propre compte Claude.
+
+1. Récupérer le paquet (`Creative Builds - <date> - <version>.zip`, fabriqué par `bash outils/paquet.sh` et partagé sur le Drive) et le dézipper où l'on veut, par exemple dans Documents.
+2. Windows : double-cliquer sur `Installer Creative Builds.cmd`. Mac : clic droit sur `Installer Creative Builds.command`, puis « Ouvrir » (macOS bloque un double clic sur un script téléchargé).
+3. L'installateur vérifie Node.js 24, Claude Code et la connexion à Claude, propose d'installer ce qui manque (rien sans accord), installe les dépendances et, sous Windows, pose un raccourci « Creative Builds » sur le bureau.
+4. Ensuite, lancer `Creative Builds.cmd` (ou le raccourci) ou `Creative Builds.command` : l'application s'ouvre dans le navigateur sur http://127.0.0.1:4527. Fermer la fenêtre l'arrête.
+
+Les lancements sont rangés dans le profil (`%LOCALAPPDATA%\CreativeBuilds` sous Windows, `~/Library/Application Support/CreativeBuilds` sur Mac) : remplacer le dossier de l'application par une nouvelle version ne les efface pas.
+
+Pour passer un lancement à un collègue : bouton « Exporter » sur le lancement (un fichier `.json` avec les réglages, les pièces du client et les concepts), puis « Importer un lancement » sur la liste chez le collègue. Le budget déjà dépensé ne suit pas.
+
 ## En local
 
 Node 24 ou plus récent.
