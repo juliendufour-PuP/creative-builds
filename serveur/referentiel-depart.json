@@ -1,0 +1,378 @@
+{
+  "format": "creative-builds-referentiel",
+  "version": 1,
+  "modifie_le": "2026-12-18T10:55:00.000Z",
+  "exporte_le": "2026-12-18T10:55:00.000Z",
+  "typologies_concept": [
+    {
+      "id": "c-probleme-solution",
+      "nom": "Problème / solution",
+      "description": "Part d'un problème que la cible connaît, puis montre le produit qui le règle."
+    },
+    {
+      "id": "c-demonstration",
+      "nom": "Démonstration produit",
+      "description": "Le produit en action, son usage et son effet visibles à l'écran."
+    },
+    {
+      "id": "c-preuve-sociale",
+      "nom": "Preuve sociale",
+      "description": "Des clients, des avis ou des chiffres qui prouvent que le produit tient ses promesses."
+    },
+    {
+      "id": "c-avant-apres",
+      "nom": "Avant / après",
+      "description": "La situation sans le produit, puis avec."
+    },
+    {
+      "id": "c-coulisses",
+      "nom": "Coulisses et savoir-faire",
+      "description": "La fabrication, le métier ou l'équipe derrière le produit."
+    },
+    {
+      "id": "c-comparatif",
+      "nom": "Comparatif",
+      "description": "Le produit face à l'alternative habituelle de la cible."
+    },
+    {
+      "id": "c-offre",
+      "nom": "Offre et urgence",
+      "description": "Une offre limitée dans le temps ou une nouveauté à saisir."
+    },
+    {
+      "id": "c-trend",
+      "nom": "Trend",
+      "description": "Reprend un format qui circule sur les réseaux en ce moment."
+    }
+  ],
+  "typologies_hook": [
+    {
+      "id": "h-01",
+      "nom": "Le prix de l'erreur",
+      "formule": "{Montant précis}, c'est ce que {une erreur} m'a coûté.",
+      "exemple": ""
+    },
+    {
+      "id": "h-02",
+      "nom": "Arrêtez de…",
+      "formule": "Arrêtez de {geste courant}. Faites {autre chose} à la place.",
+      "exemple": ""
+    },
+    {
+      "id": "h-03",
+      "nom": "Ce qu'on ne vous dit pas",
+      "formule": "Personne ne vous dit que {vérité gênante sur ce qu'ils veulent}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-04",
+      "nom": "Le remplacement",
+      "formule": "{Ceci} a remplacé {chose chère} pour {prix}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-05",
+      "nom": "Le temps gagné",
+      "formule": "Ça me prenait {longtemps}. Maintenant {peu de temps}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-06",
+      "nom": "Les vrais chiffres",
+      "formule": "J'ai {fait telle chose} pendant {N jours}. Voici les vrais chiffres.",
+      "exemple": ""
+    },
+    {
+      "id": "h-07",
+      "nom": "Pas votre faute",
+      "formule": "Vous faites {chose} de travers, et ce n'est pas votre faute. {La solution}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-08",
+      "nom": "La confidence d'initié",
+      "formule": "J'ai passé {N ans} dans {le milieu}. Voici ce qu'on ne disait jamais tout haut.",
+      "exemple": ""
+    },
+    {
+      "id": "h-09",
+      "nom": "Le modèle offert",
+      "formule": "Prenez ce {modèle, outil}. J'ai mis {durée} à le mettre au point.",
+      "exemple": ""
+    },
+    {
+      "id": "h-10",
+      "nom": "Si vous…, regardez",
+      "formule": "Si vous {situation précise}, ceci règle le problème en {peu de temps}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-11",
+      "nom": "La liste et sa préférée",
+      "formule": "{N} {choses} qui {résultat}. La numéro {k} est celle que personne n'utilise.",
+      "exemple": ""
+    },
+    {
+      "id": "h-12",
+      "nom": "L'objection",
+      "formule": "« {Objection réelle} ». D'accord. Voici la version qui marche quand même.",
+      "exemple": ""
+    },
+    {
+      "id": "h-13",
+      "nom": "Avant / après à l'écran",
+      "formule": "{Montrer l'ancien}. {Montrer le nouveau}. {Une phrase sur le levier}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-14",
+      "nom": "L'interpellation",
+      "formule": "{Groupe précis}, voici ce que vous laissez de côté.",
+      "exemple": ""
+    },
+    {
+      "id": "h-15",
+      "nom": "Les essais ratés",
+      "formule": "Mes {N} premiers {essais} n'ont rien donné. Voici ce qui a changé au {N+1}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-16",
+      "nom": "La question telle quelle",
+      "formule": "« {Question telle qu'elle a été posée} » : on me la pose chaque semaine.",
+      "exemple": ""
+    },
+    {
+      "id": "h-17",
+      "nom": "Le face-à-face",
+      "formule": "{A} contre {B}. J'ai testé les deux pendant {durée}, l'écart est net.",
+      "exemple": ""
+    },
+    {
+      "id": "h-18",
+      "nom": "La démo d'entrée",
+      "formule": "{Commencer en pleine action.} Regardez ce que ça fait.",
+      "exemple": ""
+    },
+    {
+      "id": "h-19",
+      "nom": "L'échéance",
+      "formule": "{Chose} change le {date}. Faites {action} avant.",
+      "exemple": ""
+    },
+    {
+      "id": "h-20",
+      "nom": "La permission",
+      "formule": "Vous n'avez pas besoin de {ce que tout le monde dit indispensable}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-21",
+      "nom": "L'entrée en pleine phrase",
+      "formule": "{… et c'est là que {le retournement}.}",
+      "exemple": ""
+    },
+    {
+      "id": "h-22",
+      "nom": "Le contre-pied",
+      "formule": "{Dicton connu, retourné.}",
+      "exemple": ""
+    },
+    {
+      "id": "h-23",
+      "nom": "La statistique",
+      "formule": "{N} % des {groupe} {fait surprenant}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-24",
+      "nom": "La révélation",
+      "formule": "Voici le nouveau {chose}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-25",
+      "nom": "Le résultat d'un autre",
+      "formule": "Une {personne} a {résultat} en {durée}.",
+      "exemple": ""
+    },
+    {
+      "id": "h-26",
+      "nom": "Le superlatif",
+      "formule": "Le {plus rapide, plus gros, seul} {chose}, c'est {la réponse}.",
+      "exemple": ""
+    }
+  ],
+  "matrice": [
+    {
+      "concept": "c-probleme-solution",
+      "hook": "h-07",
+      "rang": 1
+    },
+    {
+      "concept": "c-probleme-solution",
+      "hook": "h-02",
+      "rang": 2
+    },
+    {
+      "concept": "c-probleme-solution",
+      "hook": "h-10",
+      "rang": 3
+    },
+    {
+      "concept": "c-probleme-solution",
+      "hook": "h-03",
+      "rang": null
+    },
+    {
+      "concept": "c-probleme-solution",
+      "hook": "h-12",
+      "rang": null
+    },
+    {
+      "concept": "c-demonstration",
+      "hook": "h-18",
+      "rang": 1
+    },
+    {
+      "concept": "c-demonstration",
+      "hook": "h-13",
+      "rang": 2
+    },
+    {
+      "concept": "c-demonstration",
+      "hook": "h-05",
+      "rang": 3
+    },
+    {
+      "concept": "c-demonstration",
+      "hook": "h-24",
+      "rang": null
+    },
+    {
+      "concept": "c-demonstration",
+      "hook": "h-26",
+      "rang": null
+    },
+    {
+      "concept": "c-preuve-sociale",
+      "hook": "h-25",
+      "rang": 1
+    },
+    {
+      "concept": "c-preuve-sociale",
+      "hook": "h-16",
+      "rang": 2
+    },
+    {
+      "concept": "c-preuve-sociale",
+      "hook": "h-23",
+      "rang": 3
+    },
+    {
+      "concept": "c-preuve-sociale",
+      "hook": "h-06",
+      "rang": null
+    },
+    {
+      "concept": "c-avant-apres",
+      "hook": "h-13",
+      "rang": 1
+    },
+    {
+      "concept": "c-avant-apres",
+      "hook": "h-05",
+      "rang": 2
+    },
+    {
+      "concept": "c-avant-apres",
+      "hook": "h-04",
+      "rang": 3
+    },
+    {
+      "concept": "c-avant-apres",
+      "hook": "h-15",
+      "rang": null
+    },
+    {
+      "concept": "c-coulisses",
+      "hook": "h-08",
+      "rang": 1
+    },
+    {
+      "concept": "c-coulisses",
+      "hook": "h-21",
+      "rang": 2
+    },
+    {
+      "concept": "c-coulisses",
+      "hook": "h-03",
+      "rang": 3
+    },
+    {
+      "concept": "c-coulisses",
+      "hook": "h-22",
+      "rang": null
+    },
+    {
+      "concept": "c-comparatif",
+      "hook": "h-17",
+      "rang": 1
+    },
+    {
+      "concept": "c-comparatif",
+      "hook": "h-04",
+      "rang": 2
+    },
+    {
+      "concept": "c-comparatif",
+      "hook": "h-26",
+      "rang": 3
+    },
+    {
+      "concept": "c-comparatif",
+      "hook": "h-12",
+      "rang": null
+    },
+    {
+      "concept": "c-offre",
+      "hook": "h-19",
+      "rang": 1
+    },
+    {
+      "concept": "c-offre",
+      "hook": "h-24",
+      "rang": 2
+    },
+    {
+      "concept": "c-offre",
+      "hook": "h-20",
+      "rang": 3
+    },
+    {
+      "concept": "c-offre",
+      "hook": "h-23",
+      "rang": null
+    },
+    {
+      "concept": "c-trend",
+      "hook": "h-21",
+      "rang": 1
+    },
+    {
+      "concept": "c-trend",
+      "hook": "h-22",
+      "rang": 2
+    },
+    {
+      "concept": "c-trend",
+      "hook": "h-14",
+      "rang": 3
+    },
+    {
+      "concept": "c-trend",
+      "hook": "h-18",
+      "rang": null
+    }
+  ]
+}

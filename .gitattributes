@@ -14,3 +14,4 @@ deployer.sh        export-ignore
 outils/            export-ignore
 serveur/*.test.ts  export-ignore
 serveur/_essais.ts export-ignore
+referentiel/        export-ignore

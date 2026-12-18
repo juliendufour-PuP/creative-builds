@@ -15,6 +15,7 @@ import * as pieces from "./pieces.ts";
 import { composerResume, ErreurLecture, lireSite, type Lecteur } from "./lecture-site.ts";
 import * as concepts from "./concepts.ts";
 import * as echange from "./echange.ts";
+import * as referentiel from "./referentiel.ts";
 import type { Redacteur } from "./redaction.ts";
 
 export type Acces = "google" | "local";
@@ -212,6 +213,12 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
     if (chemin === "/api/lancements") {
       if (methode === "GET") return repondre(200, { lancements: await lancements.lister(base) });
       if (methode === "POST") return repondre(201, { lancement: await lancements.creer(base, identite.email, await lireCorps(requete)) });
+      return repondre(405, { erreur: "Méthode non permise" });
+    }
+
+    if (chemin === "/api/referentiel") {
+      if (methode === "GET") return repondre(200, await referentiel.lire(base));
+      if (methode === "POST") return repondre(200, await referentiel.importer(base, identite.email, await lireCorps(requete, referentiel.TAILLE_MAX_IMPORT)));
       return repondre(405, { erreur: "Méthode non permise" });
     }
 

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Référentiel des hooks</title>
+<meta name="claude:search" content="Tableau à double entrée qui relie des typologies de concept publicitaire à des typologies d'accroche (hooks). Pour chaque typologie de concept, on choisit les accroches proposées en Hook 1, 2 et 3 et celles autorisées à la place, puis on télécharge le référentiel pour l'outil Creative Builds. Fond blanc, cartes vert profond, accents citron. Aussi appelé matrice concepts × hooks ou grille d'accroches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+/* Charte PumpUp : fond blanc et cartes vert profond, quel que soit le thème du lecteur. */
+:root{color-scheme:light;--bg:#fff;--ink:#151c15;--doux:#5a665d;--vert:#203b32;--citron:#e8fe8a;--teinte:#eef3ec;--filet:#d5ddd3;--alerte:#a1440f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:24px;align-items:end;padding-block:28px 20px}
+@media(max-width:760px){header{grid-template-columns:minmax(0,1fr)}}
+h1{font:400 clamp(34px,5vw,50px)/1.05 "Instrument Serif",Georgia,serif;margin:0 0 10px}
+h2{font:400 30px/1.1 "Instrument Serif",Georgia,serif;margin:0 0 6px}
+p{margin:0}
+.lead{max-width:62ch;color:var(--doux);font-size:17px}
+.carte{background:var(--vert);color:#fff;border-radius:16px;padding:18px 20px;display:grid;gap:10px}
+.carte .petit{color:#cfdcd3}
+.petit{font-size:14px;color:var(--doux)}
+button,input,textarea{font:inherit}
+button{min-height:44px;border-radius:999px;border:1px solid var(--filet);background:var(--bg);color:var(--ink);padding:0 18px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.cellule:focus-visible{outline:3px solid var(--vert);outline-offset:2px}
+.carte button:focus-visible{outline-color:var(--citron)}
+.principal{background:var(--citron);color:#151c15;border-color:var(--citron);font-weight:600}
+.discret{border-color:transparent;background:transparent;text-decoration:underline;padding:0 8px}
+.danger{color:var(--alerte)}
+nav{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--filet);padding-bottom:0}
+nav a span{margin-left:4px;color:var(--doux);font-weight:400}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:var(--ink);text-decoration:none;border-bottom:3px solid transparent;font-weight:500}
+nav a[aria-current=page]{border-color:var(--vert);font-weight:700}
+main{padding-block:20px 48px}
+.avis{border-radius:12px;background:var(--teinte);padding:10px 14px;margin-bottom:14px}
+.cle{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:14px;color:var(--doux)}
+.cle>span{display:inline-flex;gap:8px;align-items:center}
+.scroll{overflow-x:auto;border:1px solid var(--filet);border-radius:14px}
+table{border-collapse:separate;border-spacing:0;width:max-content}
+th,td{border-bottom:1px solid var(--filet);padding:0}
+thead th{vertical-align:bottom;background:var(--teinte);font-weight:600;font-size:13px}
+thead th.h{height:190px;width:44px}
+thead th.h div{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;padding:10px 0;margin:0 auto;max-height:180px;overflow:hidden;text-overflow:ellipsis}
+.coin{position:sticky;left:0;z-index:2;background:var(--teinte);text-align:left;padding:12px 14px;min-width:230px}
+tbody th{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;padding:10px 14px;font-weight:600;min-width:230px;max-width:260px;border-right:1px solid var(--filet)}
+tbody th .petit{font-weight:400;display:block}
+tbody th .manque{color:var(--alerte)}
+td{text-align:center}
+.cellule{width:44px;height:48px;border:0;border-radius:0;background:transparent;padding:0;min-height:0;display:grid;place-items:center;color:var(--doux)}
+.cellule:hover{background:var(--teinte)}
+.rang{width:28px;height:28px;border-radius:50%;background:var(--vert);color:var(--citron);font-weight:700;display:grid;place-items:center;font-size:14px}
+.oui{width:14px;height:14px;border-radius:50%;border:2px solid var(--vert)}
+.vide{width:5px;height:5px;border-radius:50%;background:var(--filet)}
+#menu{position:absolute;z-index:10;background:var(--bg);border:1px solid var(--filet);border-radius:14px;box-shadow:0 10px 30px rgb(0 0 0/.18);padding:8px;display:grid;gap:4px;min-width:220px}
+#menu p{font-size:13px;color:var(--doux);padding:4px 8px 6px;max-width:260px}
+#menu button{border-radius:10px;text-align:left;border-color:transparent}
+#menu button[aria-pressed=true]{background:var(--teinte);font-weight:700}
+.liste{display:grid;gap:12px;max-width:900px}
+.fiche{border:1px solid var(--filet);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+.fiche label{font-weight:600;font-size:14px;display:grid;gap:4px}
+.fiche input,.fiche textarea,#nouveau input,#nouveau textarea{width:100%;border:1px solid var(--filet);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink);font-size:16px}
+.fiche textarea{min-height:64px;resize:vertical}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vue-titre{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+.vide-etat{border:1px dashed var(--filet);border-radius:14px;padding:24px;max-width:900px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Référentiel des hooks</h1>
+    <p class="lead">Pour chaque typologie de concept, choisissez les hooks que Creative Builds propose en Hook 1, 2 et 3, et ceux que le créateur peut prendre à la place.</p>
+  </div>
+  <div class="carte">
+    <p id="etat">Chargement du référentiel…</p>
+    <button id="telecharger" class="principal" type="button" hidden>Télécharger pour Creative Builds</button>
+    <p class="petit" id="aide-export">Ensuite, dans Creative Builds : « Référentiel », puis « Importer ».</p>
+  </div>
+</header>
+<nav class="band" aria-label="Vues">
+  <a href="#tableau" data-vue="tableau">Tableau</a>
+  <a href="#concepts" data-vue="concepts">Typologies de concept <span id="n-concepts"></span></a>
+  <a href="#hooks" data-vue="hooks">Typologies de hook <span id="n-hooks"></span></a>
+</nav>
+<main class="band">
+  <p id="lecture" class="avis" hidden>Lecture seule : seuls les éditeurs de ce référentiel le modifient.</p>
+  <p id="depart" class="avis" hidden>Contenu de départ proposé par Claude : les 26 hooks viennent d'une grille de formules d'accroche, les typologies de concept sont des exemples. Triez, renommez ou supprimez librement.</p>
+  <p id="alerte" class="avis danger" role="alert" hidden></p>
+
+  <section id="v-tableau">
+    <div class="cle">
+      <span><span class="rang">1</span> proposé en Hook 1 (de même pour 2 et 3)</span>
+      <span><span class="oui"></span> autorisé à la place</span>
+      <span>Cliquez une case pour la changer.</span>
+    </div>
+    <div class="scroll"><table id="grille"></table></div>
+    <div id="vide-tableau" class="vide-etat" hidden><p>Ajoutez d'abord des typologies de concept et de hook : le tableau se construit avec elles.</p></div>
+  </section>
+
+  <section id="v-concepts" hidden>
+    <div class="vue-titre"><div><h2>Typologies de concept</h2><p class="petit">Les lignes du tableau. Le créateur en choisit une pour chaque concept d'un lancement.</p></div></div>
+    <div class="liste" id="liste-concepts"></div>
+  </section>
+
+  <section id="v-hooks" hidden>
+    <div class="vue-titre"><div><h2>Typologies de hook</h2><p class="petit">Les colonnes du tableau. La formule et l'exemple guident Claude quand il écrit le hook.</p></div></div>
+    <div class="liste" id="liste-hooks"></div>
+  </section>
+</main>
+<div id="menu" role="dialog" aria-label="Choix pour cette case" hidden></div>
+
+<script type="module">
+{
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...enfants) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    if (k === "texte") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  n.append(...enfants.filter(Boolean));
+  return n;
+};
+const parOrdre = (a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.nom).localeCompare(String(b.nom), "fr");
+const nouvelId = (p) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+const etat = { concepts: [], hooks: [], meta: null, charge: { concepts: false, hooks: false }, ecrire: false, db: null };
+const VUES = ["tableau", "concepts", "hooks"];
+
+function montrerVue() {
+  const v = VUES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tableau";
+  for (const x of VUES) $(`v-${x}`).hidden = x !== v;
+  document.querySelectorAll("nav a").forEach((a) => (a.dataset.vue === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  fermerMenu();
+}
+addEventListener("hashchange", montrerVue);
+
+function alerte(texte) {
+  $("alerte").textContent = texte;
+  $("alerte").hidden = !texte;
+}
+
+// --- Écritures : une à la fois par document ---
+const files = new Map();
+function ecrire(chemin, action) {
+  const avant = files.get(chemin) ?? Promise.resolve();
+  const suite = avant.then(action).catch((e) => {
+    if (e?.code === "invalid_argument") {
+      etat.ecrire = false;
+      dessinerTout();
+      alerte("Cette modification n'a pas été enregistrée : vous n'avez pas le droit de modifier ce référentiel.");
+    } else alerte(`Enregistrement impossible (${e?.code ?? "erreur"}). Réessayez dans un instant.`);
+  });
+  files.set(chemin, suite);
+  return suite;
+}
+async function noterModification() {
+  await ecrire("meta/etat", () => etat.db.doc("meta/etat").set({ modifie_le: new Date().toISOString(), depart: false }));
+}
+const enregistrerConcept = (c) => ecrire(`concepts/${c.id}`, () => { const { id, ...d } = c; return etat.db.doc(`concepts/${id}`).set(d); });
+const enregistrerHook = (h) => ecrire(`hooks/${h.id}`, () => { const { id, ...d } = h; return etat.db.doc(`hooks/${id}`).set(d); });
+
+// --- Tableau ---
+function statut(c) {
+  const rangs = new Set(Object.values(c.hooks ?? {}).filter((v) => typeof v === "number"));
+  const manque = [1, 2, 3].filter((r) => !rangs.has(r));
+  return manque;
+}
+function contenuCellule(v) {
+  if (typeof v === "number") return el("span", { class: "rang", texte: String(v) });
+  if (v === "oui") return el("span", { class: "oui" });
+  return el("span", { class: "vide" });
+}
+const libelleValeur = (v) => (typeof v === "number" ? `proposé en Hook ${v}` : v === "oui" ? "autorisé à la place" : "non proposé");
+
+function dessinerTableau() {
+  const t = $("grille");
+  const hooks = [...etat.hooks].sort(parOrdre);
+  const concepts = [...etat.concepts].sort(parOrdre);
+  const vide = !hooks.length || !concepts.length;
+  $("vide-tableau").hidden = !vide || !(etat.charge.concepts && etat.charge.hooks);
+  t.closest(".scroll").hidden = vide;
+  if (vide) return;
+  const tete = el("tr", {}, el("th", { class: "coin", scope: "col", texte: "Typologie de concept" }), ...hooks.map((h) => el("th", { class: "h", scope: "col", title: h.formule || h.nom }, el("div", { texte: h.nom }))));
+  const corps = concepts.map((c) => {
+    const manque = statut(c);
+    return el(
+      "tr",
+      {},
+      el("th", { scope: "row" }, el("span", { texte: c.nom }), el("span", { class: `petit${manque.length ? " manque" : ""}`, texte: manque.length ? `Manque ${manque.map((r) => `Hook ${r}`).join(", ")}` : "Hooks 1, 2 et 3 choisis" })),
+      ...hooks.map((h) => {
+        const v = c.hooks?.[h.id];
+        const nom = `${c.nom} × ${h.nom} : ${libelleValeur(v)}`;
+        return el("td", {}, etat.ecrire
+          ? el("button", { class: "cellule", type: "button", "aria-label": nom, title: nom, "data-c": c.id, "data-h": h.id, onclick: (e) => ouvrirMenu(e.currentTarget, c.id, h.id) }, contenuCellule(v))
+          : el("span", { class: "cellule", role: "img", "aria-label": nom, title: nom }, contenuCellule(v)));
+      }),
+    );
+  });
+  t.replaceChildren(el("thead", {}, tete), el("tbody", {}, ...corps));
+}
+
+let caseOuverte = null;
+function fermerMenu() {
+  $("menu").hidden = true;
+  if (caseOuverte) document.querySelector(`.cellule[data-c="${caseOuverte.c}"][data-h="${caseOuverte.h}"]`)?.focus();
+  caseOuverte = null;
+}
+function ouvrirMenu(bouton, cid, hid) {
+  const c = etat.concepts.find((x) => x.id === cid);
+  const h = etat.hooks.find((x) => x.id === hid);
+  if (!c || !h) return;
+  caseOuverte = { c: cid, h: hid };
+  const actuel = c.hooks?.[hid] ?? null;
+  const choix = [[1, "Hook 1"], [2, "Hook 2"], [3, "Hook 3"], ["oui", "Autorisé à la place"], [null, "Non proposé"]];
+  const menu = $("menu");
+  menu.replaceChildren(
+    el("p", { texte: `${c.nom} × ${h.nom}` }),
+    ...choix.map(([v, libelle]) => el("button", { type: "button", "aria-pressed": String(actuel === v), onclick: () => choisir(cid, hid, v) }, libelle)),
+  );
+  const r = bouton.getBoundingClientRect();
+  menu.hidden = false;
+  const l = Math.min(r.left + scrollX, scrollX + document.documentElement.clientWidth - menu.offsetWidth - 8);
+  menu.style.left = `${Math.max(8, l)}px`;
+  menu.style.top = `${r.bottom + scrollY + 4}px`;
+  menu.querySelector("button[aria-pressed=true]")?.focus() ?? menu.querySelector("button").focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) fermerMenu(); });
+document.addEventListener("pointerdown", (e) => { if (!$("menu").hidden && !$("menu").contains(e.target) && !e.target.closest(".cellule")) fermerMenu(); });
+
+async function choisir(cid, hid, valeur) {
+  const c = etat.concepts.find((x) => x.id === cid);
+  if (!c) return;
+  const hooks = { ...(c.hooks ?? {}) };
+  // Un rang n'appartient qu'à un hook par ligne : l'ancien titulaire reste autorisé.
+  if (typeof valeur === "number") for (const [k, v] of Object.entries(hooks)) if (v === valeur && k !== hid) hooks[k] = "oui";
+  if (valeur === null) delete hooks[hid];
+  else hooks[hid] = valeur;
+  const maj = { ...c, hooks };
+  etat.concepts = etat.concepts.map((x) => (x.id === cid ? maj : x));
+  fermerMenu();
+  dessinerTableau();
+  await enregistrerConcept(maj);
+  await noterModification();
+}
+
+// --- Listes éditables ---
+const CHAMPS = {
+  concepts: [["nom", "Nom", "input"], ["description", "Description (facultative)", "textarea"]],
+  hooks: [["nom", "Nom", "input"], ["formule", "Formule", "textarea"], ["exemple", "Exemple (facultatif)", "textarea"]],
+};
+const enAttente = new Map();
+
+function fiche(type, item) {
+  const n = el("div", { class: "fiche", "data-id": item.id });
+  for (const [cle, libelle, tag] of CHAMPS[type]) {
+    const champ = el(tag, { id: `${type}-${item.id}-${cle}`, maxlength: cle === "nom" ? "80" : "600", "data-cle": cle });
+    champ.value = item[cle] ?? "";
+    champ.disabled = !etat.ecrire;
+    champ.addEventListener("change", async () => {
+      const courant = etat[type].find((x) => x.id === item.id);
+      if (!courant) return;
+      const valeur = champ.value.trim();
+      if (cle === "nom" && !valeur) { champ.value = courant.nom; return; }
+      if ((courant[cle] ?? "") === valeur) return;
+      const maj = { ...courant, [cle]: valeur };
+      etat[type] = etat[type].map((x) => (x.id === item.id ? maj : x));
+      await (type === "concepts" ? enregistrerConcept(maj) : enregistrerHook(maj));
+      await noterModification();
+      if (cle === "nom") dessinerTableau();
+    });
+    n.append(el("label", { for: champ.id }, libelle, champ));
+  }
+  if (etat.ecrire) {
+    const actions = el("div", { class: "actions" });
+    const supprimer = el("button", { type: "button", class: "discret danger", texte: "Supprimer" });
+    supprimer.addEventListener("click", () => {
+      actions.replaceChildren(
+        el("button", { type: "button", class: "danger", texte: "Confirmer la suppression", onclick: () => retirer(type, item.id) }),
+        el("button", { type: "button", class: "discret", texte: "Annuler", onclick: () => actions.replaceChildren(supprimer) }),
+      );
+      actions.firstChild.focus();
+    });
+    actions.append(supprimer);
+    n.append(actions);
+  }
+  return n;
+}
+
+async function retirer(type, id) {
+  etat[type] = etat[type].filter((x) => x.id !== id);
+  dessinerTout();
+  await ecrire(`${type}/${id}`, () => etat.db.doc(`${type}/${id}`).delete());
+  if (type === "hooks") {
+    // Le hook disparaît aussi des lignes du tableau.
+    for (const c of etat.concepts.filter((x) => x.hooks && id in x.hooks)) {
+      const hooks = { ...c.hooks };
+      delete hooks[id];
+      const maj = { ...c, hooks };
+      etat.concepts = etat.concepts.map((x) => (x.id === c.id ? maj : x));
+      await enregistrerConcept(maj);
+    }
+  }
+  await noterModification();
+}
+
+function dessinerListe(type) {
+  const conteneur = $(`liste-${type}`);
+  const items = [...etat[type]].sort(parOrdre);
+  const existants = new Map([...conteneur.querySelectorAll(".fiche")].map((n) => [n.dataset.id, n]));
+  const voulus = items.map((item) => {
+    const n = existants.get(item.id);
+    if (!n || n.querySelector("input,textarea")?.disabled === etat.ecrire) return fiche(type, item);
+    // Patch en place : un champ en cours de saisie n'est jamais réécrit.
+    for (const champ of n.querySelectorAll("[data-cle]")) if (champ !== document.activeElement) champ.value = item[champ.dataset.cle] ?? "";
+    return n;
+  });
+  if (etat.ecrire) voulus.push(formulaireAjout(type, items));
+  else if (!items.length) voulus.push(el("p", { class: "vide-etat", texte: "Aucune typologie pour l'instant." }));
+  voulus.forEach((n, i) => { if (conteneur.children[i] !== n) conteneur.insertBefore(n, conteneur.children[i] ?? null); });
+  while (conteneur.children.length > voulus.length) conteneur.lastChild.remove();
+  $(`n-${type}`).textContent = items.length ? `(${items.length})` : "";
+}
+
+const formulaires = {};
+function formulaireAjout(type, items) {
+  if (formulaires[type]) return formulaires[type];
+  const nom = el("input", { id: `nouveau-${type}`, maxlength: "80", placeholder: type === "concepts" ? "Ex. Problème / solution" : "Ex. La question directe" });
+  const f = el(
+    "form",
+    { class: "fiche", id: `ajout-${type}` },
+    el("label", { for: nom.id }, type === "concepts" ? "Ajouter une typologie de concept" : "Ajouter une typologie de hook", nom),
+    el("div", { class: "actions" }, el("button", { type: "submit", class: "principal", texte: "Ajouter" })),
+  );
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const valeur = nom.value.trim();
+    if (!valeur) return nom.focus();
+    const ordre = Math.max(0, ...etat[type].map((x) => x.ordre ?? 0)) + 1;
+    const item = type === "concepts" ? { id: nouvelId("c"), nom: valeur, description: "", ordre, hooks: {} } : { id: nouvelId("h"), nom: valeur, formule: "", exemple: "", ordre };
+    etat[type] = [...etat[type], item];
+    nom.value = "";
+    dessinerTout();
+    await (type === "concepts" ? enregistrerConcept(item) : enregistrerHook(item));
+    await noterModification();
+    document.getElementById(`${type}-${item.id}-${type === "concepts" ? "description" : "formule"}`)?.focus();
+  });
+  formulaires[type] = f;
+  return f;
+}
+
+// --- État et export ---
+const dateLisible = (iso) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function dessinerEtat() {
+  const pret = etat.charge.concepts && etat.charge.hooks;
+  const incomplets = etat.concepts.filter((c) => statut(c).length).length;
+  $("etat").textContent = !pret
+    ? "Chargement du référentiel…"
+    : `${etat.concepts.length} typologies de concept, ${etat.hooks.length} de hook${etat.meta?.modifie_le ? ` · modifié le ${dateLisible(etat.meta.modifie_le)}` : ""}${incomplets ? ` · ${incomplets} ligne${incomplets > 1 ? "s" : ""} sans ses trois hooks` : ""}`;
+  $("depart").hidden = !(pret && etat.meta?.depart);
+  $("lecture").hidden = !pret || etat.ecrire;
+}
+function dessinerTout() {
+  dessinerEtat();
+  dessinerTableau();
+  dessinerListe("concepts");
+  dessinerListe("hooks");
+}
+
+function referentiel() {
+  const concepts = [...etat.concepts].sort(parOrdre);
+  const hooks = [...etat.hooks].sort(parOrdre);
+  const ids = new Set(hooks.map((h) => h.id));
+  return {
+    format: "creative-builds-referentiel",
+    version: 1,
+    modifie_le: etat.meta?.modifie_le ?? null,
+    exporte_le: new Date().toISOString(),
+    typologies_concept: concepts.map((c) => ({ id: c.id, nom: c.nom, description: c.description ?? "" })),
+    typologies_hook: hooks.map((h) => ({ id: h.id, nom: h.nom, formule: h.formule ?? "", exemple: h.exemple ?? "" })),
+    matrice: concepts.flatMap((c) => Object.entries(c.hooks ?? {}).filter(([h]) => ids.has(h)).map(([h, v]) => ({ concept: c.id, hook: h, rang: typeof v === "number" ? v : null }))),
+  };
+}
+
+async function droits() {
+  // Lecture seule tant que la plateforme n'a pas confirmé que ce lecteur peut modifier.
+  const user = await claude.use("user");
+  if (!user) return;
+  const [peut, editeur] = await Promise.all([user.can("data.write"), user.canEdit()]);
+  etat.ecrire = peut !== false && editeur !== false;
+  dessinerTout();
+}
+
+async function demarrer() {
+  const minuteur = setTimeout(() => alerte("Le référentiel ne répond pas encore. S'il reste vide, ouvrez-le dans claude.ai, connecté à votre compte."), 10000);
+  const db = await claude.use("db");
+  if (!db) { clearTimeout(minuteur); $("etat").textContent = "Le référentiel ne peut pas être lu ici. Ouvrez-le dans claude.ai, connecté à votre compte."; return; }
+  etat.db = db;
+  droits();
+  const lire = (type) => db.collection(type).onSnapshot(
+    (snap) => {
+      etat[type] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!snap.metadata.fromCache) { etat.charge[type] = true; if (etat.charge.concepts && etat.charge.hooks) { clearTimeout(minuteur); alerte(""); } }
+      if (!$("menu").hidden) return; // la case ouverte reste en place
+      dessinerTout();
+    },
+    (e) => { clearTimeout(minuteur); alerte(`Le référentiel n'a pas pu être lu (${e.code}).`); },
+  );
+  lire("concepts");
+  lire("hooks");
+  db.doc("meta/etat").onSnapshot((snap) => { etat.meta = snap.exists ? snap.data() : null; dessinerEtat(); }, () => {});
+
+  const downloads = await claude.use("downloads");
+  if (downloads) {
+    $("telecharger").hidden = false;
+    $("telecharger").addEventListener("click", async () => {
+      if (!(etat.charge.concepts && etat.charge.hooks)) return alerte("Le référentiel n'est pas encore entièrement chargé : réessayez dans un instant.");
+      const r = referentiel();
+      const jour = new Date().toLocaleDateString("fr-CA");
+      try {
+        await downloads.save({ filename: `referentiel-creative-builds-${jour}.json`, data: JSON.stringify(r, null, 2) });
+        alerte("");
+      } catch (e) {
+        if (e?.code !== "declined") alerte(`Le téléchargement n'a pas abouti (${e?.code ?? "erreur"}).`);
+      }
+    });
+  } else $("aide-export").textContent = "Le téléchargement n'est pas disponible dans cette vue : ouvrez le référentiel dans claude.ai.";
+  dessinerTout();
+}
+montrerVue();
+demarrer();
+}
+</script>
+</body>
+</html>

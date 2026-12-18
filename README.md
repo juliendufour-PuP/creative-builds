@@ -18,6 +18,12 @@ Les lancements sont rangés dans le profil (`%LOCALAPPDATA%\CreativeBuilds` sous
 
 Pour passer un lancement à un collègue : bouton « Exporter » sur le lancement (un fichier `.json` avec les réglages, les pièces du client et les concepts), puis « Importer un lancement » sur la liste chez le collègue. Le budget déjà dépensé ne suit pas.
 
+## Référentiel des hooks
+
+Pour chaque typologie de concept, le référentiel dit quels hooks sont proposés en Hook 1, 2 et 3, et ceux que le créateur peut prendre à la place. Mélissa le tient dans l'artefact claude.ai « Référentiel des hooks » (source : `referentiel/artefact.html`, lien dans `serveur/referentiel.ts`). Chaque créateur clique sur « Télécharger pour Creative Builds » dans l'artefact, puis importe le fichier dans la page « Référentiel » de l'appli. Sans import, l'appli utilise `serveur/referentiel-depart.json`.
+
+Pour modifier la page de l'artefact : éditer `referentiel/artefact.html`, puis la republier sur le même artefact. Les données (typologies et tableau) restent dans la base de l'artefact.
+
 ## En local
 
 Node 24 ou plus récent.

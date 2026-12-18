@@ -3,6 +3,7 @@ import { h, api, dateLisible, dollars, ETATS } from "./outils.js";
 import { carteElements, carteMarque } from "./client.js";
 import { dessinerSchema } from "./schema.js";
 import { carteConcepts } from "./concepts.js";
+import { vueReferentiel } from "./referentiel.js";
 
 const page = document.getElementById("page");
 const compte = document.getElementById("compte");
@@ -493,6 +494,7 @@ async function naviguer() {
     const lancement = /^\/lancement\/([0-9a-f-]{36})$/i.exec(route);
     if (route === "/") await vueListe();
     else if (route === "/nouveau") await vueLancement(null);
+    else if (route === "/referentiel") afficher(...(await vueReferentiel()));
     else if (lancement) await vueLancement(lancement[1]);
     else afficher(h("h1", { texte: "Page introuvable" }), h("p", {}, h("a", { href: "#/", texte: "Retour aux lancements" })));
   } catch (erreur) {
