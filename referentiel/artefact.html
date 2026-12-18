@@ -41,9 +41,10 @@ main{padding-block:20px 48px}
 .scroll{overflow-x:auto;border:1px solid var(--filet);border-radius:14px}
 table{border-collapse:separate;border-spacing:0;width:max-content}
 th,td{border-bottom:1px solid var(--filet);padding:0}
+thead tr{background:var(--teinte)}
 thead th{vertical-align:bottom;background:var(--teinte);font-weight:600;font-size:13px}
-thead th.h{height:190px;width:44px}
-thead th.h div{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;padding:10px 0;margin:0 auto;max-height:180px;overflow:hidden;text-overflow:ellipsis}
+thead th.h{height:150px;width:44px;min-width:44px;position:relative;background:transparent}
+thead th.h div{position:absolute;left:20px;bottom:12px;transform-origin:0 100%;transform:rotate(-45deg);white-space:nowrap;line-height:1.25;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .coin{position:sticky;left:0;z-index:2;background:var(--teinte);text-align:left;padding:12px 14px;min-width:230px}
 tbody th{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;padding:10px 14px;font-weight:600;min-width:230px;max-width:260px;border-right:1px solid var(--filet)}
 tbody th .petit{font-weight:400;display:block}
