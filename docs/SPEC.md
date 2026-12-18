@@ -158,7 +158,7 @@ Un lancement peut aussi être « En attente d'accord » quand le plafond est att
 - Chaque demande porte une clé d'idempotence, afin qu'une nouvelle tentative ne déclenche pas deux générations facturées.
 - Une vidéo n'est lancée que depuis une image de référence validée.
 - Modèles de départ chez FLORA : Nano Banana Pro pour les images, Seedance 2.5 image vers vidéo pour les vidéos (5 secondes, 720p, 9:16). Ces choix sont des réglages, pas du code.
-- Rédaction avec Claude Opus 5.5.
+- Rédaction avec Claude Opus 5.5, par le Claude Code installé et connecté sur le poste du créateur, avec son propre abonnement (choix de Julien du 18/12/2026 pour la phase de test). Moteur remplaçable : une clé d'API sur le serveur reste possible ensuite.
 
 ### Composition
 

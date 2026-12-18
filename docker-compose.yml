@@ -16,6 +16,8 @@ services:
     environment:
       # Second contrôle, dans l'application : une adresse d'un autre domaine est refusée même si le proxy la laissait passer.
       CB_DOMAINE_ADRESSES: pumpup.fr
+      # Pas de rédaction par abonnement Claude sur le serveur partagé : elle se fait sur le poste de chaque créateur.
+      CB_REDACTION: aucune
     ports:
       - "127.0.0.1:8096:8080"
     volumes:

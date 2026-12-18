@@ -20,6 +20,17 @@ L'application répond sur http://127.0.0.1:8080. Sans `DATABASE_URL`, elle utili
 npm test
 ```
 
+### Rédaction des concepts et des hooks
+
+Elle passe par le Claude Code installé sur le poste, connecté avec le compte Claude de la personne qui utilise l'application (abonnement Pro, Max, Team ou Enterprise). Aucune clé d'API n'est utilisée ni stockée ; une variable `ANTHROPIC_API_KEY` présente sur le poste est retirée de l'appel pour ne pas facturer à l'usage.
+
+1. Installer Claude Code, puis lancer `claude` une fois et se connecter avec `/login`.
+2. `npm start` : l'écran du lancement indique si Claude Code est prêt.
+
+Réglages facultatifs : `CB_MODELE_REDACTION` (par défaut `opus`), `CB_CLAUDE` (chemin du programme s'il n'est pas trouvé dans le PATH), `CB_REDACTION=aucune` pour couper la rédaction.
+
+Sur le VPS, la rédaction est coupée (`CB_REDACTION: aucune` dans `docker-compose.yml`) : les conditions d'Anthropic interdisent de faire passer les demandes de plusieurs personnes par l'abonnement d'une seule. Elle n'est de toute façon jamais branchée sur le port identifié par Google.
+
 ## Structure
 
 - `serveur/` : application et routes (`application.ts`), lancements (`lancements.ts`), grille des 27 (`grille.ts`), configuration des leviers (`leviers.ts`), accès à la base (`base.ts`, `base-locale.ts` pour le développement), migrations (`migrations.ts`), démarrage (`principal.ts`), tests (`*.test.ts`, sur une base embarquée en mémoire).

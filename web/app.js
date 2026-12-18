@@ -2,6 +2,7 @@
 import { h, api, dateLisible, dollars, ETATS } from "./outils.js";
 import { carteElements, carteMarque } from "./client.js";
 import { dessinerSchema } from "./schema.js";
+import { carteConcepts } from "./concepts.js";
 
 const page = document.getElementById("page");
 const compte = document.getElementById("compte");
@@ -124,6 +125,9 @@ async function vueLancement(id) {
     nbVideos: lancement?.nb_videos ?? nb_videos_defaut,
     corrections: { ...(lancement?.corrections ?? {}) },
     base: null,
+    // Concepts et hooks rédigés : ils remplissent le schéma.
+    concepts: null,
+    enAttente: false,
   };
   const levier = () => leviers.find((l) => l.id === etat.levier);
   const total = () => concepts * hooks * levier().placements.length;
@@ -216,6 +220,7 @@ async function vueLancement(id) {
       produit: produit.value.trim(),
       concepts,
       hooks,
+      textes: etat.concepts,
       modifiable,
       surBascule(emplacement) {
         const base = etat.base.cases.find((c) => cle(c) === cle(emplacement)).type;
@@ -251,10 +256,25 @@ async function vueLancement(id) {
   });
   produit.addEventListener("input", () => etat.base && redessiner());
 
+  // Concepts et hooks (le lancement doit exister)
+  const concepts_ = lancement
+    ? carteConcepts({
+        lancement,
+        enAttente: () => etat.enAttente,
+        surMaj(liste) {
+          etat.concepts = liste;
+          if (etat.base) redessiner();
+        },
+        surEtat: () => naviguer(),
+      })
+    : null;
+
   // Enregistrement
   const message = h("p", { class: "message", role: "status" });
   const modifie = () => {
-    if (modifiable) message.textContent = "Modifications non enregistrées";
+    if (!modifiable) return;
+    etat.enAttente = true;
+    message.textContent = "Modifications non enregistrées";
   };
   const enregistrer = h("button", { type: "submit", class: "bouton bouton-principal", texte: "Enregistrer le brouillon" });
   const formulaire = h(
@@ -263,6 +283,7 @@ async function vueLancement(id) {
       novalidate: true,
       async onsubmit(e) {
         e.preventDefault();
+        if (!modifiable) return;
         message.textContent = "";
         enregistrer.setAttribute("aria-busy", "true");
         const corps = {
@@ -284,6 +305,7 @@ async function vueLancement(id) {
             location.hash = `#/lancement/${reponse.lancement.id}`;
             return;
           }
+          etat.enAttente = false;
           chargerDepense();
           message.classList.remove("alerte");
           message.textContent = `Brouillon enregistré à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
@@ -303,6 +325,7 @@ async function vueLancement(id) {
         }
       },
     },
+    modifiable ? null : concepts_,
     h(
       "section",
       { class: "carte", id: "partie-lancement" },
@@ -323,7 +346,12 @@ async function vueLancement(id) {
       "section",
       { class: "carte", id: "partie-workflow" },
       h("h2", { texte: "Aperçu du workflow" }),
-      h("p", { class: "aide", texte: "Rien n'est encore produit. Le schéma montre ce que le lancement va créer : 3 concepts, 9 hooks et 27 assets." }),
+      h("p", {
+        class: "aide",
+        texte: modifiable
+          ? "Rien n'est encore produit. Le schéma montre ce que le lancement va créer : 3 concepts, 9 hooks et 27 assets."
+          : "Le schéma se remplit au fil des étapes : concepts et hooks d'abord, puis images et vidéos.",
+      }),
       h(
         "div",
         { class: "reglage-videos" },
@@ -358,6 +386,7 @@ async function vueLancement(id) {
       h("div", { class: "champ champ-court" }, champ("plafond", "Plafond de dépense, en dollars", plafond)),
       depense,
     ),
+    modifiable ? concepts_ : null,
     modifiable
       ? h("div", { class: "actions barre-actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), message)
       : h("div", { class: "actions barre-actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" })),

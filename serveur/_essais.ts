@@ -10,14 +10,15 @@ import { creerApplication, type Acces } from "./application.ts";
 import { creerBaseLocale } from "./base-locale.ts";
 import { appliquerMigrations } from "./migrations.ts";
 import type { Lecteur } from "./lecture-site.ts";
+import { creerRedacteur, ErreurRedaction, type Demande, type Moteur } from "./redaction.ts";
 
 const DOSSIER_WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export async function demarrerEssai(acces: Acces = "local", lecteur?: Lecteur) {
+export async function demarrerEssai(acces: Acces = "local", lecteur?: Lecteur, moteur?: Moteur | null) {
   const base = await creerBaseLocale();
   await appliquerMigrations(base);
   const dossierFichiers = await mkdtemp(path.join(os.tmpdir(), "creative-builds-essai-"));
-  const serveur = http.createServer(creerApplication({ base, acces, dossierWeb: DOSSIER_WEB, dossierFichiers, utilisateurLocal: "poste-local", lecteur }));
+  const serveur = http.createServer(creerApplication({ base, acces, dossierWeb: DOSSIER_WEB, dossierFichiers, utilisateurLocal: "poste-local", lecteur, redacteur: moteur ? creerRedacteur(moteur) : null }));
   await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
   const url = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
   const appeler = async (methode: string, chemin: string, corps?: unknown, entetes: Record<string, string> = {}) => {
@@ -44,3 +45,29 @@ export const LANCEMENT = { client: "Maison Dupont", levier: "sma", produit: "Sé
 
 // Plus petit PNG valide (1 × 1 pixel).
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+// Faux moteur de rédaction : réponses prévisibles, demandes gardées pour les vérifier.
+export function fauxMoteur() {
+  let compteur = 0;
+  const etat = { ok: true, echec: null as string | null, demandes: [] as Demande[], hooksInterdits: [] as string[] };
+  const concept = (n: number, prefixe = "Motivation") => ({
+    motivation: `${prefixe} ${n}`,
+    frein: `Frein ${n}`,
+    benefice: `Bénéfice ${n}`,
+    description: `Description ${n}`,
+    hooks: [1, 2, 3].map((k) => etat.hooksInterdits[(n - 1) * 3 + k - 1] ?? `Hook ${n}.${k}`),
+  });
+  const moteur: Moteur = {
+    nom: "faux",
+    disponible: async () => ({ ok: etat.ok, moteur: "faux", message: etat.ok ? "Faux moteur prêt." : "Faux moteur coupé." }),
+    async demander(d) {
+      etat.demandes.push(d);
+      if (etat.echec) throw new ErreurRedaction(etat.echec);
+      compteur++;
+      if (d.tache === "proposer") return { concepts: [1, 2, 3].map((n) => concept(n)) };
+      if (d.tache === "concept") return concept(compteur, "Nouvelle motivation");
+      return { hook: `« Nouveau hook ${compteur} »` };
+    },
+  };
+  return { moteur, etat };
+}

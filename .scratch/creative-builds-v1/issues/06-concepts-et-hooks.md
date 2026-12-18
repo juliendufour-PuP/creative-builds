@@ -4,12 +4,15 @@
 
 **Bloqué par :** 03 Schéma filaire du workflow ; 05 Lecture du site et palette
 
-**Statut :** ready-for-agent
+**Statut :** fait le 18/12/2026, rédaction par le Claude Code du poste (abonnement de la personne), coupée sur le VPS
 
-- [ ] 3 concepts et 9 hooks apparaissent dans le schéma, à la place des emplacements filaires
-- [ ] Les propositions tiennent compte de la recommandation, du résumé de marque et des contraintes
-- [ ] Un mot interdit dans un hook est signalé
-- [ ] Un concept ou un hook se modifie à la main et se redemande seul, sans toucher aux autres
-- [ ] La validation fait passer le lancement à « Concepts et hooks validés » ; l'étape suivante reste fermée avant
-- [ ] La rédaction passe par une interface remplaçable par un faux dans les tests
-- [ ] Tests d'API : proposition, modification, nouvelle demande, validation, refus d'ouvrir l'étape suivante sans validation
+- [x] 3 concepts et 9 hooks apparaissent dans le schéma, à la place des emplacements filaires
+- [x] Les propositions tiennent compte de la recommandation, du résumé de marque et des contraintes
+- [x] Un mot interdit dans un hook est signalé
+- [x] Un concept ou un hook se modifie à la main et se redemande seul, sans toucher aux autres
+- [x] La validation fait passer le lancement à « Concepts et hooks validés » ; l'étape suivante reste fermée avant
+- [x] La rédaction passe par une interface remplaçable par un faux dans les tests
+- [x] Tests d'API : proposition, modification, nouvelle demande, validation, refus d'ouvrir l'étape suivante sans validation
+
+- [x] Sortie du brouillon bloquée sans site ni logo (reste du ticket 04)
+- [x] Retour au brouillon possible tant que les concepts ne sont pas validés

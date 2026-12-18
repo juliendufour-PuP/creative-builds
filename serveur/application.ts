@@ -13,6 +13,8 @@ import * as lancements from "./lancements.ts";
 import * as budget from "./budget.ts";
 import * as pieces from "./pieces.ts";
 import { composerResume, ErreurLecture, lireSite, type Lecteur } from "./lecture-site.ts";
+import * as concepts from "./concepts.ts";
+import type { Redacteur } from "./redaction.ts";
 
 export type Acces = "google" | "local";
 
@@ -27,6 +29,9 @@ export type Options = {
   domaineAdresses?: string;
   // Lecture du site du client : remplacée par un faux dans les tests.
   lecteur?: Lecteur;
+  // Rédaction des concepts et des hooks. Absente sur l'accès « google » : l'abonnement Claude d'une personne
+  // ne sert jamais aux autres utilisateurs du serveur.
+  redacteur?: Redacteur | null;
 };
 
 export type Identite = { email: string; acces: Acces };
@@ -183,6 +188,12 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
     }
     if (chemin === "/api/moi" && methode === "GET") return repondre(200, identite);
     if (chemin === "/api/reglages" && methode === "GET") return repondre(200, reglages());
+    if (chemin === "/api/redaction" && methode === "GET") {
+      if (!options.redacteur) {
+        return repondre(200, { ok: false, moteur: null, message: "La rédaction par Claude n'est pas disponible ici. Ouvrez Creative Builds sur votre poste, avec Claude Code installé et connecté." });
+      }
+      return repondre(200, await options.redacteur.disponible());
+    }
     if (chemin === "/api/grille" && methode === "GET") {
       const levier = LEVIERS[params.get("levier") ?? ""];
       const videos = Number(params.get("videos") ?? NB_VIDEOS_DEFAUT);
@@ -210,6 +221,27 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       return repondre(200, { ok: true });
     }
 
+    // Concepts et hooks : /concepts, /concepts/2, /concepts/2/redemander, /concepts/2/hooks/3, /concepts/2/hooks/3/redemander.
+    const redaction = /^\/api\/lancements\/([^/]+)\/concepts(?:\/(\d+)(?:\/hooks\/(\d+))?(\/redemander)?)?$/.exec(chemin);
+    if (redaction) {
+      const [, id, c, k, redemander] = redaction;
+      const { redacteur } = options;
+      if (!c) {
+        if (redemander) return repondre(404, { erreur: "Route inconnue" });
+        if (methode === "GET") return repondre(200, await concepts.lister(base, id));
+        if (methode === "POST") return repondre(200, await concepts.proposer(base, redacteur, id));
+        if (methode === "DELETE") return repondre(200, { lancement: await concepts.abandonner(base, id) });
+        return repondre(405, { erreur: "Méthode non permise" });
+      }
+      if (redemander) {
+        if (methode !== "POST") return repondre(405, { erreur: "Méthode non permise" });
+        return repondre(200, k ? await concepts.redemanderHook(base, redacteur, id, c, k) : await concepts.redemanderConcept(base, redacteur, id, c));
+      }
+      if (methode !== "PATCH") return repondre(405, { erreur: "Méthode non permise" });
+      const corps = await lireCorps(requete);
+      return repondre(200, k ? await concepts.modifierHook(base, id, c, k, corps) : await concepts.modifierConcept(base, id, c, corps));
+    }
+
     const route = /^\/api\/lancements\/([^/]+)(?:\/([a-z]+))?$/.exec(chemin);
     if (route) {
       const [, id, suite] = route;
@@ -235,6 +267,8 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
         return repondre(201, { piece: ajoutee, manque: await pieces.manque(base, id) });
       }
       if (suite === "lecture" && methode === "POST") return repondre(200, await lireLeSite(options, id));
+      if (suite === "validation" && methode === "POST") return repondre(200, { lancement: await concepts.valider(base, id) });
+      if (suite === "references" && methode === "POST") return repondre(200, await concepts.ouvrirReferences(base, id));
       return repondre(404, { erreur: "Route inconnue" });
     }
     return repondre(404, { erreur: "Route inconnue" });

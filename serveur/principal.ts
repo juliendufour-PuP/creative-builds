@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { creerBase, baseAbsente, type Requeteur } from "./base.ts";
 import { creerApplication } from "./application.ts";
 import { appliquerMigrations } from "./migrations.ts";
+import { creerRedacteur } from "./redaction.ts";
+import { creerMoteurClaudeCode } from "./moteur-claude-code.ts";
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dossierWeb = path.join(RACINE, "web");
@@ -31,7 +33,11 @@ async function ouvrirBase(): Promise<Requeteur> {
 
 const base = await ouvrirBase();
 
+// Rédaction par le Claude Code du poste (abonnement de la personne qui utilise l'application).
+// CB_REDACTION=aucune la coupe (conteneur du VPS). Elle n'est jamais branchée sur le port identifié par Google.
+const redacteur = process.env.CB_REDACTION === "aucune" ? null : creerRedacteur(creerMoteurClaudeCode());
+
 http
-  .createServer(creerApplication({ base, acces: "local", dossierWeb, dossierFichiers, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL }))
+  .createServer(creerApplication({ base, acces: "local", dossierWeb, dossierFichiers, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL, redacteur }))
   .listen(PORT, HOTE, () => console.log(`Creative Builds écoute sur http://${HOTE}:${PORT}`));
 http.createServer(creerApplication({ base, acces: "google", dossierWeb, dossierFichiers, domaineAdresses: process.env.CB_DOMAINE_ADRESSES || undefined })).listen(PORT_IDENTIFIE, HOTE);

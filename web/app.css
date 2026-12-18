@@ -316,3 +316,24 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-d
   *, ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* --- Concepts et hooks --- */
+.bloc-concept { padding: 20px 0; border-top: 1px solid var(--filet); }
+.bloc-concept h3 { margin: 0; font-size: 17px; }
+.entete-concept { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.entete-concept .bouton { margin-left: auto; }
+.etat-enregistrement { font-size: 13px; color: var(--texte-doux); }
+.etat-enregistrement.alerte { color: var(--alerte); }
+.hooks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.libelle-hook { margin-bottom: 4px; }
+.ligne-hook { display: flex; gap: 8px; align-items: center; }
+.ligne-hook input { flex: 1; min-width: 0; }
+.aide-hook { margin: 2px 0 0; min-height: 0; }
+.aide-hook:has(.etat-enregistrement:empty) { display: none; }
+.alerte-interdit { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--alerte); }
+.alerte-interdit:empty { display: none; }
+.hooks-lecture { list-style: decimal; padding-left: 22px; gap: 4px; }
+.fiche-concept { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0; font-size: 15px; }
+.fiche-concept dt { font-weight: 600; color: var(--texte-doux); }
+.fiche-concept dd { margin: 0; }
+.schema .noeud-plein { stroke: var(--accent); stroke-width: 1.25; }

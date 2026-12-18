@@ -10,9 +10,9 @@ const courbe = (x1, y1, x2, y2) => s("path", { class: "lien", d: `M${x1} ${y1} C
 const texte = (x, y, contenu, classe = "libelle") => s("text", { x, y, class: classe, "text-anchor": "middle", texte: contenu });
 const couper = (chaine, max) => (chaine.length > max ? `${chaine.slice(0, max - 1)}…` : chaine);
 
-// options : { levier, grille, produit, concepts, hooks, modifiable, surBascule(case) }
+// options : { levier, grille, produit, concepts, hooks, textes (concepts rédigés, ou null), modifiable, surBascule(case) }
 export function dessinerSchema(options) {
-  const { levier, grille, produit, concepts, hooks, modifiable, surBascule } = options;
+  const { levier, grille, produit, concepts, hooks, textes, modifiable, surBascule } = options;
   const pas = 46;
   const hauteurConcept = hooks * pas + 10;
   const haut = 44;
@@ -41,15 +41,30 @@ export function dessinerSchema(options) {
   for (let c = 1; c <= concepts; c++) {
     const cy = haut + (c - 1) * hauteurConcept + hauteurConcept / 2;
     liens.append(courbe(X.produit + 110, milieu, X.concept, cy));
+    const redige = textes?.find((t) => t.rang === c);
     noeuds.append(
-      s("rect", { class: "noeud noeud-filaire", x: X.concept, y: cy - 30, width: 140, height: 60 }),
-      texte(X.concept + 70, cy - 4, `Concept ${c}`, "titre-noeud"),
-      texte(X.concept + 70, cy + 14, "Motivation, frein, bénéfice"),
+      s(
+        "g",
+        {},
+        redige ? s("title", { texte: `Concept ${c} : ${redige.motivation}` }) : null,
+        s("rect", { class: `noeud ${redige ? "noeud-plein" : "noeud-filaire"}`, x: X.concept, y: cy - 30, width: 140, height: 60 }),
+        texte(X.concept + 70, cy - 4, `Concept ${c}`, "titre-noeud"),
+        texte(X.concept + 70, cy + 14, redige ? couper(redige.motivation, 24) : "Motivation, frein, bénéfice"),
+      ),
     );
     for (let k = 1; k <= hooks; k++) {
       const hy = cy + (k - (hooks + 1) / 2) * pas;
       liens.append(courbe(X.concept + 140, cy, X.hook, hy), courbe(X.hook + 110, hy, X.tuiles, hy));
-      noeuds.append(s("rect", { class: "noeud noeud-filaire", x: X.hook, y: hy - 15, width: 110, height: 30 }), texte(X.hook + 55, hy + 4, `Hook ${k}`));
+      const hook = redige?.hooks.find((x) => x.rang === k);
+      noeuds.append(
+        s(
+          "g",
+          {},
+          hook ? s("title", { texte: `Hook ${k} : ${hook.texte}` }) : null,
+          s("rect", { class: `noeud ${hook ? "noeud-plein" : "noeud-filaire"}`, x: X.hook, y: hy - 15, width: 110, height: 30 }),
+          texte(X.hook + 55, hy + 4, hook ? couper(hook.texte, 18) : `Hook ${k}`),
+        ),
+      );
       levier.placements.forEach((p, i) => {
         const emplacement = parCle.get(`${c}.${k}.${p.id}`);
         if (!emplacement) return;
