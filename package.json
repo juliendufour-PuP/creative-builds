@@ -15,5 +15,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3"
+  },
+  "optionalDependencies": {
+    "hyperframes": "0.10.46"
   }
 }

@@ -155,7 +155,7 @@ export function creerMoteurClaudeCode(options: { modele?: string; delaiMs?: numb
       "-p",
       "--output-format", "json",
       "--json-schema", JSON.stringify(d.schema),
-      "--model", modele,
+      "--model", d.modele ?? modele,
       "--tools", "",
       "--setting-sources", "",
       "--strict-mcp-config",

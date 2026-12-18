@@ -4,6 +4,8 @@ import { carteElements, carteMarque } from "./client.js";
 import { dessinerSchema } from "./schema.js";
 import { carteConcepts } from "./concepts.js";
 import { vueReferentiel } from "./referentiel.js";
+import { carteMotion } from "./motion.js";
+import { accesTableau } from "./tableau.js";
 
 const page = document.getElementById("page");
 const compte = document.getElementById("compte");
@@ -33,16 +35,17 @@ function afficher(...elements) {
 const classeEtat = (etat) => `etat etat-${etat}${["brouillon", "valise_prete", "attente_accord"].includes(etat) ? "" : " etat-cours"}`;
 
 // Parcours d'un lancement : six étapes, l'état en base dit laquelle est en cours.
-const ETAPES = ["Brouillon", "Concepts et hooks", "Images de référence", "Déclinaison", "Relecture", "Valise prête"];
+// « Vidéos motion design » : étape d'essai (HyperFrames), ouverte dès que les concepts sont validés.
+const ETAPES = ["Brouillon", "Concepts et hooks", "Vidéos motion design", "Images de référence", "Déclinaison", "Relecture", "Valise prête"];
 const POSITIONS = {
   brouillon: [0, ""],
   concepts_proposes: [1, "à valider"],
-  concepts_valides: [1, "validés"],
-  references_proposees: [2, "à valider"],
-  references_validees: [2, "validées"],
-  declinaison: [3, "en cours"],
-  relecture: [4, ""],
-  valise_prete: [5, ""],
+  concepts_valides: [2, "essai"],
+  references_proposees: [3, "à valider"],
+  references_validees: [3, "validées"],
+  declinaison: [4, "en cours"],
+  relecture: [5, ""],
+  valise_prete: [6, ""],
 };
 function parcours(etat) {
   const position = POSITIONS[etat];
@@ -220,9 +223,10 @@ async function vueLancement(id) {
     depassement.textContent =
       limite > 0 && somme > limite ? `L'estimation dépasse le plafond de ${dollars(somme - limite)} : la génération s'arrêtera en attendant votre accord.` : "";
     estimations.replaceChildren(
+      ligneCout("Vidéos motion design (essai, rendues sur ce poste)", "9 vidéos", 0),
       ligneCout("Images de référence", `${nb_references} images`, couts[0]),
       ligneCout("Assets statiques", `${statiques} ${statiques > 1 ? "images" : "image"}`, couts[1]),
-      ligneCout("Assets vidéo", `${videos} ${videos > 1 ? "vidéos" : "vidéo"}`, couts[2]),
+      ligneCout("Assets vidéo (génération FLORA)", `${videos} ${videos > 1 ? "vidéos" : "vidéo"}`, couts[2]),
       ligneCout("Total estimé", "", couts[0] + couts[1] + couts[2], true),
     );
   }
@@ -304,6 +308,9 @@ async function vueLancement(id) {
       })
     : null;
 
+  // Vidéos motion design, une fois les concepts et les hooks validés.
+  const motion_ = lancement && !["brouillon", "concepts_proposes"].includes(lancement.etat) ? carteMotion({ lancement }) : null;
+
   // Enregistrement
   const message = h("p", { class: "message", role: "status" });
   // Export : un fichier à envoyer à un collègue, qui l'importe sur son poste.
@@ -365,6 +372,7 @@ async function vueLancement(id) {
       },
     },
     modifiable ? null : concepts_,
+    motion_,
     h(
       "section",
       { class: "carte", id: "partie-lancement" },
@@ -407,13 +415,17 @@ async function vueLancement(id) {
         totaux,
       ),
       modifiable ? h("p", { class: "aide", texte: "Cliquez sur un emplacement pour le basculer entre vidéo et statique. Déplacer le curseur efface ces corrections." }) : null,
+      motion_ ? accesTableau({ lancement }) : null,
     ),
     h("section", { class: "carte", id: "partie-contraintes" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
     h(
       "section",
       { class: "carte", id: "partie-budget" },
       h("h2", { texte: "Budget" }),
-      h("p", { class: "aide", texte: "Estimation avant génération, selon la répartition choisie. La génération s'arrête au plafond et attend votre accord pour continuer." }),
+      h("p", {
+        class: "aide",
+        texte: "Les vidéos motion design de l'essai sont rendues sur ce poste, sans frais. Les autres lignes estiment la génération FLORA (images de référence et 27 assets), pas encore branchée : elle s'arrêtera au plafond et attendra votre accord pour continuer.",
+      }),
       h(
         "table",
         { class: "couts" },

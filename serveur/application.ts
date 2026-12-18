@@ -17,6 +17,11 @@ import * as concepts from "./concepts.ts";
 import * as echange from "./echange.ts";
 import * as referentiel from "./referentiel.ts";
 import type { Redacteur } from "./redaction.ts";
+import * as motion from "./motion.ts";
+import * as notes from "./notes.ts";
+import type { Rendeur } from "./rendeur-hyperframes.ts";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 
 export type Acces = "google" | "local";
 
@@ -34,6 +39,10 @@ export type Options = {
   // Rédaction des concepts et des hooks. Absente sur l'accès « google » : l'abonnement Claude d'une personne
   // ne sert jamais aux autres utilisateurs du serveur.
   redacteur?: Redacteur | null;
+  // Rendu des vidéos de motion design (HyperFrames), sur le poste seulement, comme la rédaction.
+  rendeur?: Rendeur | null;
+  // Modèle Claude des scénarios de motion design.
+  modeleMotion?: string;
 };
 
 export type Identite = { email: string; acces: Acces };
@@ -98,6 +107,24 @@ async function servirPiece(options: Options, id: string, reponse: http.ServerRes
   } catch {
     reponse.writeHead(404, ENTETES).end("Introuvable");
   }
+}
+
+// Vidéo produite, avec les plages d'octets demandées par le lecteur vidéo du navigateur.
+// nomTelechargement : la vidéo est proposée en téléchargement sous ce nom, au lieu d'être lue dans la page.
+async function servirVideo(requete: http.IncomingMessage, reponse: http.ServerResponse, chemin: string, nomTelechargement?: string) {
+  const { size } = await stat(chemin);
+  const entetes: Record<string, string> = { ...ENTETES_FICHIER, "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=300" };
+  if (nomTelechargement) entetes["Content-Disposition"] = `attachment; filename="video.mp4"; filename*=UTF-8''${encodeURIComponent(nomTelechargement)}`;
+  const plage = /^bytes=(\d*)-(\d*)$/.exec(String(requete.headers.range ?? ""));
+  if (plage && (plage[1] || plage[2])) {
+    const debut = plage[1] ? Number(plage[1]) : Math.max(0, size - Number(plage[2]));
+    const fin = plage[1] && plage[2] ? Math.min(Number(plage[2]), size - 1) : size - 1;
+    if (debut >= size || debut > fin) return reponse.writeHead(416, { ...ENTETES, "Content-Range": `bytes */${size}` }).end();
+    reponse.writeHead(206, { ...entetes, "Content-Range": `bytes ${debut}-${fin}/${size}`, "Content-Length": fin - debut + 1 });
+    return createReadStream(chemin, { start: debut, end: fin }).pipe(reponse);
+  }
+  reponse.writeHead(200, { ...entetes, "Content-Length": size });
+  createReadStream(chemin).pipe(reponse);
 }
 
 async function lireOctets(requete: http.IncomingMessage, max: number, messageTrop: string): Promise<Buffer> {
@@ -179,6 +206,7 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
     reponse.writeHead(code, { ...ENTETES, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(corps));
   const methode = requete.method ?? "GET";
   const { base, dossierFichiers } = options;
+  const moyens: motion.Moyens = { redacteur: options.redacteur, rendeur: options.rendeur, dossierFichiers, modele: options.modeleMotion };
   try {
     if (chemin === "/api/sante" && methode === "GET") {
       let ok = false;
@@ -196,6 +224,7 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       }
       return repondre(200, await options.redacteur.disponible());
     }
+    if (chemin === "/api/motion" && methode === "GET") return repondre(200, await motion.disponibilite(moyens));
     if (chemin === "/api/grille" && methode === "GET") {
       const levier = LEVIERS[params.get("levier") ?? ""];
       const videos = Number(params.get("videos") ?? NB_VIDEOS_DEFAUT);
@@ -249,11 +278,54 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       }
       if (redemander) {
         if (methode !== "POST") return repondre(405, { erreur: "Méthode non permise" });
-        return repondre(200, k ? await concepts.redemanderHook(base, redacteur, id, c, k) : await concepts.redemanderConcept(base, redacteur, id, c));
+        if (k) return repondre(200, await concepts.redemanderHook(base, redacteur, id, c, k));
+        // Consigne facultative du créateur (« un concept UGC avec un influenceur »).
+        const corps = estJson(requete) ? await lireCorps(requete) : {};
+        return repondre(200, await concepts.redemanderConcept(base, redacteur, id, c, corps.consigne));
       }
       if (methode !== "PATCH") return repondre(405, { erreur: "Méthode non permise" });
       const corps = await lireCorps(requete);
       return repondre(200, k ? await concepts.modifierHook(base, id, c, k, corps) : await concepts.modifierConcept(base, id, c, corps));
+    }
+
+    // Vidéos de motion design : /motions, /motions/2/3 (nouvelle version), /motions/2/3/video.
+    const motions = /^\/api\/lancements\/([^/]+)\/motions(?:\/(\d+)\/(\d+)(\/video)?)?$/.exec(chemin);
+    if (motions) {
+      const [, id, c, k, video] = motions;
+      if (video) {
+        if (methode !== "GET") return repondre(405, { erreur: "Méthode non permise" });
+        const fichier = await motion.fichierVideo(base, dossierFichiers, id, c, k);
+        let nom: string | undefined;
+        if (params.get("telecharger")) {
+          const l = await lancements.lire(base, id);
+          nom = `${l.client} - concept ${c} - hook ${k}.mp4`.replace(/[\u0000-\u001f\\/:*?"<>|]/g, " ");
+        }
+        return await servirVideo(requete, reponse, fichier, nom);
+      }
+      if (c) {
+        if (methode !== "POST") return repondre(405, { erreur: "Méthode non permise" });
+        return repondre(200, await motion.regenerer(base, moyens, id, c, k, await lireCorps(requete)));
+      }
+      if (methode === "GET") return repondre(200, await motion.lister(base, id));
+      if (methode === "POST") return repondre(200, await motion.lancer(base, moyens, id));
+      return repondre(405, { erreur: "Méthode non permise" });
+    }
+
+    // Notes du tableau blanc : /notes, /notes/<id>.
+    const routeNotes = /^\/api\/lancements\/([^/]+)\/notes(?:\/([^/]+))?$/.exec(chemin);
+    if (routeNotes) {
+      const [, id, noteId] = routeNotes;
+      if (!noteId) {
+        if (methode === "GET") return repondre(200, { notes: await notes.lister(base, id) });
+        if (methode === "POST") return repondre(201, { note: await notes.creer(base, id, identite.email, await lireCorps(requete)) });
+        return repondre(405, { erreur: "Méthode non permise" });
+      }
+      if (methode === "PATCH") return repondre(200, { note: await notes.modifier(base, id, noteId, await lireCorps(requete)) });
+      if (methode === "DELETE") {
+        await notes.supprimer(base, id, noteId);
+        return repondre(200, { ok: true });
+      }
+      return repondre(405, { erreur: "Méthode non permise" });
     }
 
     const route = /^\/api\/lancements\/([^/]+)(?:\/([a-z]+))?$/.exec(chemin);
@@ -295,6 +367,7 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       }
       if (suite === "lecture" && methode === "POST") return repondre(200, await lireLeSite(options, id));
       if (suite === "validation" && methode === "POST") return repondre(200, { lancement: await concepts.valider(base, id) });
+      if (suite === "reouverture" && methode === "POST") return repondre(200, { lancement: await concepts.rouvrir(base, id) });
       if (suite === "references" && methode === "POST") return repondre(200, await concepts.ouvrirReferences(base, id));
       return repondre(404, { erreur: "Route inconnue" });
     }

@@ -25,7 +25,7 @@ async function avecVerrou<T>(id: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-function contexte(l: any): Contexte {
+export function contexte(l: any): Contexte {
   const contraintes = CONTRAINTES.filter((c) => c.cle !== "date_livraison" && c.cle !== "interdits" && l.contraintes?.[c.cle]).map((c) => ({
     libelle: c.cle === "mentions_obligatoires" ? "Mentions obligatoires (pour le texte d'annonce, pas pour les hooks)" : c.libelle,
     valeur: l.contraintes[c.cle],
@@ -78,7 +78,7 @@ export async function lister(base: Requeteur, id: string) {
   return { etat: l.etat, concepts, interdits };
 }
 
-const versTextes = (liste: Awaited<ReturnType<typeof lister>>["concepts"]): ConceptTexte[] =>
+export const versTextes = (liste: Awaited<ReturnType<typeof lister>>["concepts"]): ConceptTexte[] =>
   liste.map((c) => ({ motivation: c.motivation, frein: c.frein, benefice: c.benefice, description: c.description, hooks: c.hooks.map((h) => h.texte) }));
 
 // Brouillon → concepts proposés. Le site et le logo sont exigés avant de sortir du brouillon.
@@ -133,6 +133,7 @@ export async function modifierConcept(base: Requeteur, id: string, rangTexte: st
     description: lireChamp(corps, "description", "La description", false, champs),
   };
   if (Object.keys(champs).length) throw new ErreurMetier(400, "Certains champs sont à corriger.", champs);
+  await oublierVideos(base, id, n);
   await base.query(
     `UPDATE creative.concepts SET motivation = coalesce($3, motivation), frein = coalesce($4, frein), benefice = coalesce($5, benefice),
        description = coalesce($6, description), origine = 'main', modifie_le = now()
@@ -149,6 +150,7 @@ export async function modifierHook(base: Requeteur, id: string, conceptTexte: st
   const champs: Record<string, string> = {};
   const texte = lireChamp({ hook: corps?.texte ?? "" }, "hook", "Le hook", true, champs);
   if (Object.keys(champs).length) throw new ErreurMetier(400, champs.hook, champs);
+  await oublierVideos(base, id, c, k);
   await base.query(
     `UPDATE creative.hooks SET texte = $4, origine = 'main', modifie_le = now()
      WHERE lancement = $1 AND concept = $2 AND rang = $3 AND EXISTS (SELECT 1 FROM creative.lancements WHERE id = $1 AND etat = 'concepts_proposes')`,
@@ -157,15 +159,29 @@ export async function modifierHook(base: Requeteur, id: string, conceptTexte: st
   return lister(base, id);
 }
 
+// Les vidéos d'un concept (ou d'un seul hook) changé ne lui correspondent plus : elles sont à refaire.
+// Les fichiers MP4 restent dans le dossier du lancement, seule la ligne disparaît.
+async function oublierVideos(base: Requeteur, id: string, concept: number, hook?: number) {
+  if (hook) await base.query("DELETE FROM creative.motions WHERE lancement = $1 AND concept = $2 AND hook = $3", [id, concept, hook]);
+  else await base.query("DELETE FROM creative.motions WHERE lancement = $1 AND concept = $2", [id, concept]);
+}
+
+export const MAX_CONSIGNE_CONCEPT = 500;
+
 // Nouveau concept (et ses hooks) à un rang ; les autres concepts ne bougent pas.
-export async function redemanderConcept(base: Requeteur, redacteur: Redacteur | null | undefined, id: string, rangTexte: string) {
+// consigne : ce que le créateur attend du nouveau concept (facultatif).
+export async function redemanderConcept(base: Requeteur, redacteur: Redacteur | null | undefined, id: string, rangTexte: string, consigneBrute?: unknown) {
   const n = rang(rangTexte, NB_CONCEPTS);
+  if (consigneBrute !== undefined && consigneBrute !== null && typeof consigneBrute !== "string") throw new ErreurMetier(400, "Consigne illisible.");
+  const consigne = (consigneBrute ?? "").trim();
+  if (consigne.length > MAX_CONSIGNE_CONCEPT) throw new ErreurMetier(400, `La consigne dépasse ${MAX_CONSIGNE_CONCEPT} caractères.`);
   return avecVerrou(id, async () => {
     const l = await lancements.lire(base, id);
     exigerEtat(l, "concepts_proposes");
     const r = await exigerRedacteur(redacteur);
     const actuels = await lister(base, id);
-    const nouveau = await r.redemanderConcept(contexte(l), n, versTextes(actuels.concepts));
+    const nouveau = await r.redemanderConcept(contexte(l), n, versTextes(actuels.concepts), consigne);
+    await oublierVideos(base, id, n);
     await base.query(
       `WITH c AS (
          UPDATE creative.concepts SET motivation = $3, frein = $4, benefice = $5, description = $6, origine = $7, modifie_le = now()
@@ -190,6 +206,7 @@ export async function redemanderHook(base: Requeteur, redacteur: Redacteur | nul
     const r = await exigerRedacteur(redacteur);
     const actuels = versTextes((await lister(base, id)).concepts);
     const texte = await r.redemanderHook(contexte(l), c, actuels[c - 1], k);
+    await oublierVideos(base, id, c, k);
     await base.query(
       `UPDATE creative.hooks SET texte = $4, origine = $5, modifie_le = now()
        WHERE lancement = $1 AND concept = $2 AND rang = $3 AND EXISTS (SELECT 1 FROM creative.lancements WHERE id = $1 AND etat = 'concepts_proposes')`,
@@ -207,6 +224,21 @@ export async function valider(base: Requeteur, id: string) {
   if (!complet) throw new ErreurMetier(409, "Chaque concept doit avoir sa motivation, son frein, son bénéfice et ses hooks avant la validation.");
   const r = await base.query("UPDATE creative.lancements SET etat = 'concepts_valides', modifie_le = now() WHERE id = $1 AND etat = 'concepts_proposes' RETURNING id", [id]);
   if (!r.rows.length) throw new ErreurMetier(409, "Ce lancement a changé entre-temps. Rechargez la page.");
+  return lancements.lire(base, id);
+}
+
+// Concepts validés → proposés, pour changer un concept ou un hook après coup. Refusé pendant la production
+// des vidéos ; les vidéos déjà faites restent, sauf celles d'un concept ou d'un hook ensuite changé.
+export async function rouvrir(base: Requeteur, id: string) {
+  exigerEtat(await lancements.lire(base, id), "concepts_valides");
+  const r = await base.query(
+    `UPDATE creative.lancements SET etat = 'concepts_proposes', modifie_le = now()
+     WHERE id = $1 AND etat = 'concepts_valides'
+       AND NOT EXISTS (SELECT 1 FROM creative.motions WHERE lancement = $1 AND etat IN ('en_attente', 'scenario', 'rendu'))
+     RETURNING id`,
+    [id],
+  );
+  if (!r.rows.length) throw new ErreurMetier(409, "Des vidéos sont en cours de production : attendez qu'elles soient finies pour rouvrir les concepts.");
   return lancements.lire(base, id);
 }
 

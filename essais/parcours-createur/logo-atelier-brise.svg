@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 160" width="520" height="160">
+  <path d="M70 22 C52 52 40 70 40 92 a30 30 0 0 0 60 0 C100 70 88 52 70 22 Z" fill="#c8732e"/>
+  <path d="M70 62 C62 76 58 84 58 94 a12 12 0 0 0 24 0 C82 84 78 76 70 62 Z" fill="#f6d38a"/>
+  <rect x="50" y="122" width="40" height="10" rx="5" fill="#2f4a3a"/>
+  <text x="122" y="88" font-family="Georgia, serif" font-size="58" fill="#2f4a3a">Atelier Brise</text>
+  <text x="125" y="124" font-family="Arial, sans-serif" font-size="20" letter-spacing="6" fill="#8a6a4a">BOUGIES · NANTES</text>
+</svg>

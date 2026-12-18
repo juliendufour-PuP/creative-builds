@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installe Creative Builds sur ce poste (macOS) : Node.js, Claude Code, connexion à Claude, dépendances.
+# Installe Creative Builds sur ce poste (macOS) : Node.js, FFmpeg, Claude Code, connexion à Claude, dépendances.
 # Chaque installation de logiciel est demandée avant d'être faite. Relançable sans risque.
 set -u
 RACINE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,6 +25,19 @@ else
   brew install node || arret "L'installation de Node.js a échoué."
   [ "$(version_node)" -ge 24 ] || arret "Node.js 24 n'est toujours pas disponible. Installez-le depuis https://nodejs.org puis relancez."
   ok "Node.js $(node --version)"
+fi
+
+# 1 bis. FFmpeg, pour les vidéos motion design (facultatif : la rédaction marche sans)
+etape "FFmpeg"
+if command -v ffmpeg >/dev/null 2>&1; then
+  ok "FFmpeg présent"
+elif ! command -v brew >/dev/null 2>&1; then
+  echo "   FFmpeg manque : les vidéos motion design ne pourront pas être rendues. Installez Homebrew (https://brew.sh) puis « brew install ffmpeg », et relancez."
+elif oui "FFmpeg sert à rendre les vidéos motion design. L'installer maintenant avec Homebrew ?"; then
+  if brew install ffmpeg && command -v ffmpeg >/dev/null 2>&1; then ok "FFmpeg installé"
+  else echo "   L'installation de FFmpeg a échoué : tout marche sauf les vidéos motion design. Relancez cette installation pour réessayer."; fi
+else
+  echo "   FFmpeg non installé : tout marche sauf les vidéos motion design. Relancez cette installation pour l'ajouter."
 fi
 
 # 2. Claude Code (programme officiel d'Anthropic)

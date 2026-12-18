@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="48%" r="45%"><stop offset="0" stop-color="#ffd58a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="mur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a20"/><stop offset="1" stop-color="#1e1713"/></linearGradient>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#mur)"/>
+  <rect y="930" width="1080" height="420" fill="#5a3e2b"/>
+  <circle cx="540" cy="640" r="520" fill="url(#halo)"/>
+  <rect x="400" y="700" width="280" height="260" rx="26" fill="#e9e1d3"/>
+  <rect x="400" y="760" width="280" height="90" fill="#2f4a3a"/>
+  <text x="540" y="818" font-family="Georgia, serif" font-size="34" fill="#f3ead8" text-anchor="middle">Sous les pins</text>
+  <rect x="535" y="650" width="10" height="55" fill="#2b2b2b"/>
+  <path d="M540 560 C522 600 515 620 520 640 a20 20 0 0 0 40 0 C565 620 558 600 540 560 Z" fill="#ffb347"/>
+  <path d="M120 980 l90 -260 l90 260 Z M160 980 l50 -150 l50 150 Z" fill="#2f4a3a" opacity=".8"/>
+  <path d="M820 990 l70 -200 l70 200 Z" fill="#2f4a3a" opacity=".7"/>
+</svg>

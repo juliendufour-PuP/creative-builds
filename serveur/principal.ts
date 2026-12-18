@@ -7,6 +7,8 @@ import { creerApplication } from "./application.ts";
 import { appliquerMigrations } from "./migrations.ts";
 import { creerRedacteur } from "./redaction.ts";
 import { creerMoteurClaudeCode } from "./moteur-claude-code.ts";
+import { creerRendeurHyperframes } from "./rendeur-hyperframes.ts";
+import { signalerInterrompues } from "./motion.ts";
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dossierWeb = path.join(RACINE, "web");
@@ -40,9 +42,13 @@ const base = await ouvrirBase();
 // Rédaction par le Claude Code du poste (abonnement de la personne qui utilise l'application).
 // CB_REDACTION=aucune la coupe (conteneur du VPS). Elle n'est jamais branchée sur le port identifié par Google.
 const redacteur = process.env.CB_REDACTION === "aucune" ? null : creerRedacteur(creerMoteurClaudeCode());
+// Vidéos de motion design rendues par HyperFrames sur le poste (même règle que la rédaction).
+const rendeur = redacteur ? creerRendeurHyperframes() : null;
+const modeleMotion = process.env.CB_MODELE_MOTION ?? "sonnet";
+await signalerInterrompues(base).catch(() => {});
 
 http
-  .createServer(creerApplication({ base, acces: "local", dossierWeb, dossierFichiers, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL, redacteur }))
+  .createServer(creerApplication({ base, acces: "local", dossierWeb, dossierFichiers, utilisateurLocal: process.env.CB_UTILISATEUR_LOCAL, redacteur, rendeur, modeleMotion }))
   .listen(PORT, HOTE, () => console.log(`Creative Builds écoute sur http://${HOTE}:${PORT}`));
 if (PORT_IDENTIFIE !== null) {
   http.createServer(creerApplication({ base, acces: "google", dossierWeb, dossierFichiers, domaineAdresses: process.env.CB_DOMAINE_ADRESSES || undefined })).listen(PORT_IDENTIFIE, HOTE);

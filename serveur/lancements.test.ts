@@ -17,7 +17,7 @@ const complet = {
 
 test("les migrations créent le schéma et s'inscrivent", async () => {
   const r = await essai.base.query("SELECT version FROM creative.schema_migrations ORDER BY version");
-  assert.deepEqual(r.rows.map((l) => l.version), ["001_init", "002_role", "003_lancements", "004_budget_pieces_marque", "005_concepts_hooks", "006_referentiel"]);
+  assert.deepEqual(r.rows.map((l) => l.version), ["001_init", "002_role", "003_lancements", "004_budget_pieces_marque", "005_concepts_hooks", "006_referentiel", "007_motions", "008_notes"]);
 });
 
 test("réglages : le SMA et ses trois placements", async () => {

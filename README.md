@@ -24,6 +24,14 @@ Pour chaque typologie de concept, le référentiel dit quels hooks sont proposé
 
 Pour modifier la page de l'artefact : éditer `referentiel/artefact.html`, puis la republier sur le même artefact. Les données (typologies et tableau) restent dans la base de l'artefact.
 
+## Vidéos motion design (essai HyperFrames)
+
+Une fois les concepts et les hooks validés, la page du lancement propose « Générer les 9 vidéos » : Claude écrit le scénario de chaque vidéo, HyperFrames la rend en MP4 sur le poste. Il faut FFmpeg sur le poste : l'installateur propose de l'ajouter (Windows : `winget install --id Gyan.FFmpeg -e` ; Mac : `brew install ffmpeg`) ; HyperFrames lui-même est installé par `npm install` et télécharge Chrome au premier rendu. Détails dans `docs/SPEC.md`, section Génération.
+
+## Essai de bout en bout
+
+L'agent `testeur-creative-builds` (dans `_claude-commun/agents/`) joue une créatrice qui utilise l'application du setup client jusqu'aux vidéos, dans un vrai navigateur (Playwright), avec le client fictif de `essais/parcours-createur/`. Il démarre sa propre instance sur le port 4530 avec des données neuves et écrit son rapport dans `essais/rapports/` (non versionné).
+
 ## En local
 
 Node 24 ou plus récent.

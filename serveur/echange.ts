@@ -1,5 +1,7 @@
 // Export et import d'un lancement : un fichier JSON qui passe d'un poste à l'autre (réglages, marque,
 // pièces du client avec leurs fichiers, concepts et hooks). Le budget dépensé ne suit pas.
+// Les vidéos motion design suivent pour mémoire (état, scénario, consigne), sans leurs fichiers MP4 :
+// l'import ne les recrée pas, « Générer les vidéos » les refait sur le poste qui importe.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Requeteur } from "./base.ts";
@@ -9,6 +11,8 @@ import * as lancements from "./lancements.ts";
 import * as pieces from "./pieces.ts";
 import * as concepts from "./concepts.ts";
 import { LIMITES } from "./redaction.ts";
+import * as motion from "./motion.ts";
+import * as notes from "./notes.ts";
 
 export const FORMAT = "creative-builds-lancement";
 export const TAILLE_MAX_IMPORT = 150 * 1024 * 1024;
@@ -32,6 +36,8 @@ export async function exporter(base: Requeteur, dossier: string, id: string) {
     }
   }
   const { concepts: liste_concepts } = await concepts.lister(base, id);
+  const { motions } = await motion.lister(base, id);
+  const liste_notes = await notes.lister(base, id);
   return {
     format: FORMAT,
     version: 1,
@@ -60,6 +66,16 @@ export async function exporter(base: Requeteur, dossier: string, id: string) {
       origine: c.origine,
       hooks: c.hooks.map((h) => ({ rang: h.rang, texte: h.texte, origine: h.origine })),
     })),
+    motions: motions.map((m: any) => ({
+      concept: m.concept,
+      hook: m.hook,
+      etat: m.etat,
+      consigne: m.consigne,
+      scenario: m.scenario,
+      essais: m.essais,
+      modifie_le: m.modifie_le,
+    })),
+    notes: liste_notes.map((n: any) => ({ texte: n.texte, x: n.x, y: n.y, couleur: n.couleur, auteur: n.auteur })),
   };
 }
 
@@ -154,5 +170,6 @@ export async function importer(base: Requeteur, dossier: string, auteur: string,
       ],
     );
   }
+  await notes.recreer(base, id, auteur, (donnees as any)?.notes);
   return lancements.lire(base, id);
 }

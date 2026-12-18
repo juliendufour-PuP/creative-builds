@@ -140,14 +140,16 @@ export function carteConcepts({ lancement, enAttente, surMaj, surEtat }) {
       }
     }
 
-    async function redemander(chemin, bouton, quoi) {
+    async function redemander(chemin, bouton, quoi, corpsRequete) {
       if (occupe) return;
       enRedaction(true, bouton);
       signaler(`Claude rédige ${quoi}…`);
       try {
-        const r = await api("POST", chemin);
+        const r = await api("POST", chemin, corpsRequete);
+        // Les boutons sont redessinés : la rédaction est finie, sinon « Valider » ne répondrait plus.
+        enRedaction(false);
         dessiner(r);
-        signaler(`${quoi[0].toUpperCase()}${quoi.slice(1)} remplacé.`);
+        signaler(`${quoi[0].toUpperCase()}${quoi.slice(1)} est remplacé.`);
       } catch (e) {
         signaler(e.message, true);
         enRedaction(false, bouton);
@@ -193,23 +195,49 @@ export function carteConcepts({ lancement, enAttente, surMaj, surEtat }) {
         );
       });
 
+      // Redemander un concept : une consigne facultative dit à Claude ce qu'on attend (« un concept UGC avec un influenceur »).
+      const zoneConsigne = h("textarea", {
+        rows: 2,
+        maxlength: 500,
+        id: id("consigne"),
+        placeholder: "Facultatif : par exemple « un concept UGC, un influenceur parle du produit face caméra »",
+      });
+      const remplacer = h("button", { type: "button", class: "bouton bouton-principal", texte: `Remplacer le concept ${c.rang}`, "data-redaction": "" });
+      const annuler = h("button", { type: "button", class: "bouton bouton-discret", texte: "Annuler" });
+      const blocConsigne = h(
+        "div",
+        { class: "consigne-concept", hidden: true },
+        h("label", { for: zoneConsigne.id, texte: "Ce que vous attendez du nouveau concept" }),
+        zoneConsigne,
+        h("p", { class: "aide", texte: "Le concept et ses 3 hooks seront remplacés, corrections comprises." }),
+        h("div", { class: "actions" }, remplacer, annuler),
+      );
       const nouveauConcept = h("button", { type: "button", class: "bouton", texte: "Redemander ce concept", "data-redaction": "" });
       nouveauConcept.addEventListener("click", () => {
-        if (!confirm(`Le concept ${c.rang} et ses 3 hooks seront remplacés, corrections comprises. Continuer ?`)) return;
-        redemander(`${base}/concepts/${c.rang}/redemander`, nouveauConcept, `le concept ${c.rang}`);
+        blocConsigne.hidden = false;
+        nouveauConcept.hidden = true;
+        zoneConsigne.focus();
       });
+      annuler.addEventListener("click", () => {
+        blocConsigne.hidden = true;
+        nouveauConcept.hidden = false;
+      });
+      remplacer.addEventListener("click", () =>
+        redemander(`${base}/concepts/${c.rang}/redemander`, remplacer, `le concept ${c.rang}`, { consigne: zoneConsigne.value }),
+      );
 
       const bloc = h(
         "div",
         { class: "bloc-concept" },
         h("div", { class: "entete-concept" }, h("h3", { texte: `Concept ${c.rang}` }), etat, nouveauConcept),
+        blocConsigne,
         alerteConcept,
         champ("motivation", "Motivation d'achat", h("input", { type: "text", maxlength: 200, valeur: c.motivation })),
         h(
           "div",
           { class: "grille-champs" },
-          champ("frein", "Frein levé", h("textarea", { rows: 2, maxlength: 500, valeur: c.frein })),
-          champ("benefice", "Bénéfice promis", h("textarea", { rows: 2, maxlength: 500, valeur: c.benefice })),
+          champ("frein", "Frein levé", h("textarea", { rows: 3, maxlength: 500, valeur: c.frein })),
+          champ("benefice", "Bénéfice promis", h("textarea", { rows: 3, maxlength: 500, valeur: c.benefice })),
         ),
         champ("description", "Idée et visuel", h("textarea", { rows: 3, maxlength: 2000, valeur: c.description })),
         h("ol", { class: "hooks", "aria-label": `Hooks du concept ${c.rang}` }, ...hooks),
@@ -228,9 +256,22 @@ export function carteConcepts({ lancement, enAttente, surMaj, surEtat }) {
 
   // --- Après la validation ---
   function lecture(donnees) {
+    const rouvrir = h("button", { type: "button", class: "bouton", texte: "Modifier les concepts et les hooks" });
+    rouvrir.addEventListener("click", async () => {
+      if (!confirm("Les concepts et les hooks redeviennent modifiables, puis il faudra les valider de nouveau. Les vidéos d'un concept ou d'un hook que vous changez seront à refaire ; les autres sont gardées. Continuer ?")) return;
+      rouvrir.setAttribute("aria-busy", "true");
+      try {
+        await api("POST", `${base}/reouverture`);
+        sessionStorage.setItem("message-concepts", "Concepts et hooks rouverts. Modifiez ce qui doit l'être, puis validez de nouveau.");
+        await surEtat();
+      } catch (e) {
+        signaler(e.message, true);
+        rouvrir.removeAttribute("aria-busy");
+      }
+    });
     poser(
       corps,
-      h("p", { class: "aide", texte: "Concepts et hooks validés. Prochaine étape : une image de référence par hook (arrive avec la prochaine version)." }),
+      h("p", { class: "aide", texte: "Concepts et hooks validés. Prochaine étape : les vidéos motion design, juste en dessous." }),
       ...donnees.concepts.map((c) =>
         h(
           "div",
@@ -249,6 +290,7 @@ export function carteConcepts({ lancement, enAttente, surMaj, surEtat }) {
           h("ol", { class: "hooks hooks-lecture" }, ...c.hooks.map((k) => h("li", { texte: k.texte }))),
         ),
       ),
+      h("div", { class: "actions" }, rouvrir),
     );
     const enAttenteMessage = sessionStorage.getItem("message-concepts");
     if (enAttenteMessage) {

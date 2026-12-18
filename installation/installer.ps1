@@ -1,4 +1,4 @@
-﻿# Installe Creative Builds sur ce poste (Windows) : Node.js, Claude Code, connexion à Claude, dépendances, raccourci.
+﻿# Installe Creative Builds sur ce poste (Windows) : Node.js, FFmpeg, Claude Code, connexion à Claude, dépendances, raccourci.
 # Chaque installation de logiciel est demandée avant d'être faite. Relançable sans risque.
 param([switch]$SansRaccourci)
 $ErrorActionPreference = "Stop"
@@ -48,6 +48,28 @@ if ((Get-VersionNode) -ge 24) {
   Update-Chemin
   if ((Get-VersionNode) -lt 24) { Stop-Installation "Node.js n'est toujours pas disponible. Fermez cette fenêtre, rouvrez-la et relancez l'installation." }
   Write-Ok "Node.js $(& node --version)"
+}
+
+# 1 bis. FFmpeg, pour les vidéos motion design (facultatif : la rédaction marche sans)
+Write-Etape "FFmpeg"
+function Test-Ffmpeg {
+  if (Get-Command ffmpeg -ErrorAction SilentlyContinue) { return $true }
+  $paquets = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
+  if (-not (Test-Path $paquets)) { return $false }
+  return [bool](Get-ChildItem $paquets -Directory -Filter "Gyan.FFmpeg*" -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue } | Select-Object -First 1)
+}
+if (Test-Ffmpeg) {
+  Write-Ok "FFmpeg présent"
+} elseif (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+  Write-Host "   FFmpeg manque : les vidéos motion design ne pourront pas être rendues. Installez-le depuis https://www.gyan.dev/ffmpeg/builds/ puis relancez." -ForegroundColor Yellow
+} elseif (Confirm-Choix "FFmpeg sert à rendre les vidéos motion design. L'installer maintenant avec winget ?") {
+  winget install --id Gyan.FFmpeg -e --accept-package-agreements --accept-source-agreements
+  Update-Chemin
+  if (Test-Ffmpeg) { Write-Ok "FFmpeg installé" }
+  else { Write-Host "   FFmpeg n'est pas encore visible. Les vidéos ne marcheront qu'après avoir relancé cette installation." -ForegroundColor Yellow }
+} else {
+  Write-Host "   FFmpeg non installé : tout marche sauf les vidéos motion design. Relancez cette installation pour l'ajouter." -ForegroundColor Yellow
 }
 
 # 2. Claude Code (programme officiel d'Anthropic)
