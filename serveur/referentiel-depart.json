@@ -1,7 +1,7 @@
 {
   "format": "creative-builds-referentiel",
   "version": 1,
-  "modifie_le": "2026-12-18T10:55:00.000Z",
+  "modifie_le": "2026-12-18T13:04:58.000Z",
   "exporte_le": "2026-12-18T10:55:00.000Z",
   "typologies_concept": [
     {
@@ -104,7 +104,7 @@
       "id": "h-10",
       "nom": "Si vous…, regardez",
       "formule": "Si vous {situation précise}, ceci règle le problème en {peu de temps}.",
-      "exemple": ""
+      "exemple": "« Vous possédez une flotte de plus de 5 véhicules ? » (Expert Market, pub Meta)"
     },
     {
       "id": "h-11",
@@ -116,7 +116,7 @@
       "id": "h-12",
       "nom": "L'objection",
       "formule": "« {Objection réelle} ». D'accord. Voici la version qui marche quand même.",
-      "exemple": ""
+      "exemple": "« Croyance fréquente ❌ « Les vendeurs ne veulent plus parler aux pros. » » (Pige Online, pub Meta)"
     },
     {
       "id": "h-13",
@@ -128,7 +128,7 @@
       "id": "h-14",
       "nom": "L'interpellation",
       "formule": "{Groupe précis}, voici ce que vous laissez de côté.",
-      "exemple": ""
+      "exemple": "« Vous êtes propriétaire d'une maison ? 🏡 » (Mes subventions) ; « Gérant·e d'un salon de beauté ? Oubliez les commissions » (Planity Pro) ; « Jeunes agriculteurs, vous avez un projet d'installation ou de reprise ? » (Cerfrance). Pubs Meta."
     },
     {
       "id": "h-15",
@@ -140,31 +140,31 @@
       "id": "h-16",
       "nom": "La question telle quelle",
       "formule": "« {Question telle qu'elle a été posée} » : on me la pose chaque semaine.",
-      "exemple": ""
+      "exemple": "« Protéger sa maison : combien ça coûte vraiment ? 🏠🔐 » (Verisure, pub Meta)"
     },
     {
       "id": "h-17",
       "nom": "Le face-à-face",
       "formule": "{A} contre {B}. J'ai testé les deux pendant {durée}, l'écart est net.",
-      "exemple": ""
+      "exemple": "« Votre banque est 100% cloud, pourquoi pas votre logiciel de cabinet dentaire » (Weclever Dental, pub Meta)"
     },
     {
       "id": "h-18",
       "nom": "La démo d'entrée",
       "formule": "{Commencer en pleine action.} Regardez ce que ça fait.",
-      "exemple": ""
+      "exemple": "« Voyez chaque véhicule sur une carte en direct. » (Geotab, pub Meta)"
     },
     {
       "id": "h-19",
       "nom": "L'échéance",
       "formule": "{Chose} change le {date}. Faites {action} avant.",
-      "exemple": ""
+      "exemple": "« 2 PREMIERS MOIS GRATUITS jusqu'à la fin du mois » (Comptastar) ; « Récupérez ce qui vous appartient ! » (400 000 Frontaliers). Pubs Meta."
     },
     {
       "id": "h-20",
       "nom": "La permission",
       "formule": "Vous n'avez pas besoin de {ce que tout le monde dit indispensable}.",
-      "exemple": ""
+      "exemple": "« Rénovez sans démolir, tout en économisant ! » (Cover Styl, pub Meta)"
     },
     {
       "id": "h-21",
@@ -176,19 +176,19 @@
       "id": "h-22",
       "nom": "Le contre-pied",
       "formule": "{Dicton connu, retourné.}",
-      "exemple": ""
+      "exemple": "« Une IA généraliste répond au droit sans source ni maîtrise. » (Doctrine.fr, pub Meta)"
     },
     {
       "id": "h-23",
       "nom": "La statistique",
       "formule": "{N} % des {groupe} {fait surprenant}.",
-      "exemple": ""
+      "exemple": "« IDEL : 5 à 10 demandes de soins à domicile par jour » (Doctolib Pro, pub Meta)"
     },
     {
       "id": "h-24",
       "nom": "La révélation",
       "formule": "Voici le nouveau {chose}.",
-      "exemple": ""
+      "exemple": "« HubSpot Smart CRM extrait les détails de vos appels et e-mails » (HubSpot, pub Meta)"
     },
     {
       "id": "h-25",
@@ -200,7 +200,61 @@
       "id": "h-26",
       "nom": "Le superlatif",
       "formule": "Le {plus rapide, plus gros, seul} {chose}, c'est {la réponse}.",
-      "exemple": ""
+      "exemple": "« Premier Agent IA pour les organismes de formation » (VisioFormation, pub Meta)"
+    },
+    {
+      "id": "h-27",
+      "nom": "La question qui pique",
+      "formule": "Pourquoi {payer plus, faire compliqué} pour {besoin de la cible} ?",
+      "exemple": "« Pourquoi payer plus pour déménager ? » (Nextories) ; « Ne plus rien payer pour sa Santé ? 🤔 » (Expert Santé). Pubs Meta."
+    },
+    {
+      "id": "h-28",
+      "nom": "Le bénéfice direct",
+      "formule": "{Verbe d'action} {le résultat attendu}{, sans le frein principal}.",
+      "exemple": "« Calculez gratuitement vos aides 💸 » (Wizbii) ; « Anticipez l'organisation et le financement de vos obsèques » (Roc Eclerc). Pubs Meta."
+    },
+    {
+      "id": "h-29",
+      "nom": "La douleur nommée",
+      "formule": "{Cible}, et si {douleur précise} ne pesait plus sur {son quotidien} ?",
+      "exemple": "« Kinés, et si vos impayés ne pesaient plus sur votre cabinet ? » (Doctolib Pro) ; « Votre logiciel viticole est resté bloqué en 2010 ? » (Wineriz) ; « 🍽️ Fini la gamelle à pourboires » (Yavin). Pubs Meta."
+    },
+    {
+      "id": "h-30",
+      "nom": "Le chiffre choc",
+      "formule": "Jusqu'à {montant ou %} {de gain} sur {poste de dépense} !",
+      "exemple": "« Jusqu'à 15 000 € d'économies sur votre assurance emprunteur ! » (CAFPI) ; « Propriétaire avec +49 653€ de crédits ? » (Mon-Comparateur.fr). Pubs Meta."
+    },
+    {
+      "id": "h-31",
+      "nom": "La preuve par le nombre",
+      "formule": "Déjà {N} {pairs de la cible} ont {résultat}.",
+      "exemple": "« Déjà plus de 25 000 Propriétaires ont pu diviser par 2 leurs mensualités » (TauxMalin.fr) ; « +6 500 cabinets et plus d'1 million d'entreprises travaillent sur Pennylane » (Pennylane). Pubs Meta."
+    },
+    {
+      "id": "h-32",
+      "nom": "La promesse de transparence",
+      "formule": "Nous donnons libre accès à {information d'habitude cachée}.",
+      "exemple": "« Nous donnons libre accès aux tableaux de garanties des meilleures mutuelles seniors » (Classement Mutuelles Seniors) ; « Un tableau comparatif complet des meilleures assurances auto. » (Itandi.fr). Pubs Meta."
+    },
+    {
+      "id": "h-33",
+      "nom": "Le prix d'appel",
+      "formule": "{Produit} {qualité clé} à {prix direct usine, partir de N €}.",
+      "exemple": "« Portail coulissant aluminium sur mesure à prix direct usine. » (Alu210, pub Meta)"
+    },
+    {
+      "id": "h-34",
+      "nom": "L'émotion",
+      "formule": "{Ce qui compte pour la cible} mérite {protection, attention} {émoji}.",
+      "exemple": "« Votre animal mérite d'être protégé ❤️🐾 » (Felix assurance animaux, pub Meta)"
+    },
+    {
+      "id": "h-35",
+      "nom": "Le retour (reciblage)",
+      "formule": "Vous avez découvert {marque}. Il est temps de voir {ce qu'elle vous apporte}.",
+      "exemple": "« Vous avez découvert Ringover. Il est temps de voir ce que notre plateforme peut apporter » (Ringover, pub Meta). Réservé aux personnes déjà exposées à la marque."
     }
   ],
   "matrice": [

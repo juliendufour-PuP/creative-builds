@@ -19,7 +19,7 @@ test("sans import : le référentiel de départ, complet", async () => {
   assert.equal(r.corps.etat.source, "depart");
   assert.match(r.corps.etat.adresse_artefact, /^https:\/\/claude\.ai\/artifact\//);
   assert.equal(r.corps.referentiel.typologies_concept.length, 8);
-  assert.equal(r.corps.referentiel.typologies_hook.length, 26);
+  assert.equal(r.corps.referentiel.typologies_hook.length, 35);
   assert.deepEqual(r.corps.incompletes, []);
 });
 
