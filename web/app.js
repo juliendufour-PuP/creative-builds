@@ -6,6 +6,7 @@ import { carteConcepts } from "./concepts.js";
 import { vueReferentiel } from "./referentiel.js";
 import { carteMotion } from "./motion.js";
 import { accesTableau } from "./tableau.js";
+import { navigationProjecteur } from "./navigation.js";
 
 const page = document.getElementById("page");
 const compte = document.getElementById("compte");
@@ -518,6 +519,7 @@ async function naviguer() {
   }
 }
 
+navigationProjecteur();
 window.addEventListener("hashchange", naviguer);
 api("GET", "/api/moi")
   .then((moi) => {

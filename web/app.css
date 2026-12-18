@@ -438,10 +438,6 @@ label.bouton[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
 .alerte-import { margin-bottom: 12px; }
 
 /* --- Référentiel des hooks --- */
-.liens-entete { display: flex; gap: 4px; margin-right: auto; margin-left: 12px; flex-wrap: wrap; }
-.liens-entete a { color: var(--sur-entete-doux); text-decoration: none; padding: 8px 10px; border-radius: 8px; font-size: 15px; }
-.liens-entete a:hover { color: var(--sur-entete); background: rgb(255 255 255 / 0.06); }
-.liens-entete a:focus-visible { outline-color: var(--principal); }
 .etapes-import { margin: 12px 0 16px; padding-left: 22px; display: grid; gap: 4px; }
 .origine-referentiel { margin: 24px 0 8px; }
 .grille-typologies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-top: 12px; }
@@ -545,7 +541,7 @@ html:has(dialog.tableau[open]) { overflow: hidden; }
 .bouton-theme:hover { background: rgb(255 255 255 / 0.08); }
 .bouton-theme:focus-visible { outline: 2px solid var(--principal); outline-offset: 2px; }
 .pastille-theme { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, var(--fond) 50%, var(--principal) 50%); border: 1px solid var(--sur-entete-doux); }
-.menu-theme { position: fixed; inset: 64px max(16px, calc((100% - 1180px) / 2 + 16px)) auto auto; margin: 0; width: min(320px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--filet); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); box-shadow: var(--ombre); }
+.menu-theme { position: fixed; inset: 96px max(16px, calc((100% - 1180px) / 2 + 16px)) auto auto; margin: 0; width: min(320px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--filet); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); box-shadow: var(--ombre); }
 .liste-themes { margin: 0; padding: 0; border: 0; display: grid; gap: 2px; }
 .liste-themes legend { padding: 4px 8px 8px; font-size: 13px; font-weight: 600; color: var(--texte-doux); }
 .option-theme { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px; border-radius: var(--rayon); cursor: pointer; }
@@ -564,3 +560,85 @@ html:has(dialog.tableau[open]) { overflow: hidden; }
 .apercu-sauge { background: linear-gradient(135deg, #f9fcf7 50%, #2f5a3d 50% 75%, #bfe3b0 75%); }
 .apercu-lavande { background: linear-gradient(135deg, #fcfbff 50%, #3d3470 50% 75%, #d4c6fa 75%); }
 .apercu-ciel { background: linear-gradient(135deg, #fafcfe 50%, #23435c 50% 75%, #b7dcf5 75%); }
+
+/* --- Barre de navigation « projecteur » : pilule de verre, un faisceau éclaire l'onglet en cours --- */
+.nav-projecteur {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 60px;
+  margin: 0 auto 0 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 28px -14px rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  isolation: isolate;
+}
+.nav-projecteur a {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 96px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--sur-entete-doux);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  transition: color 0.3s var(--detente);
+}
+.nav-projecteur svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nav-projecteur a:hover, .nav-projecteur a.eclaire, .nav-projecteur a[aria-current="page"] { color: var(--sur-entete); }
+.nav-projecteur a[aria-current="page"] span { font-weight: 650; }
+.nav-projecteur a:focus-visible { outline: 2px solid var(--principal); outline-offset: -6px; }
+
+.projecteur {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: var(--l, 96px);
+  height: 100%;
+  opacity: var(--o, 0);
+  transform: translateX(var(--x, 0));
+  pointer-events: none;
+  background: radial-gradient(70% 90% at 50% 100%, color-mix(in srgb, var(--principal) 16%, transparent), transparent 72%);
+  transition: transform 0.55s var(--detente), width 0.55s var(--detente), opacity 0.3s;
+}
+/* La lampe, au bord haut de la pilule. */
+.projecteur::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 40%;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 0 0 6px 6px;
+  background: var(--principal);
+  box-shadow: 0 0 14px 3px color-mix(in srgb, var(--principal) 65%, transparent);
+}
+/* Le faisceau, qui s'élargit vers le bas. */
+.projecteur::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--principal) 55%, transparent), color-mix(in srgb, var(--principal) 10%, transparent) 80%, transparent);
+}
+.projecteur.sans-transition { transition: none; }
+@media (prefers-reduced-motion: reduce) { .projecteur, .nav-projecteur a { transition: none; } }
+
+@media (max-width: 720px) {
+  .entete { flex-wrap: wrap; row-gap: 12px; }
+  .nav-projecteur { order: 3; flex: 1 1 100%; margin: 0; }
+  .nav-projecteur a { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  .menu-theme { top: 64px; }
+}
