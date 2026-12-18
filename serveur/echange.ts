@@ -1,7 +1,7 @@
 // Export et import d'un lancement : un fichier JSON qui passe d'un poste à l'autre (réglages, marque,
 // pièces du client avec leurs fichiers, concepts et hooks). Le budget dépensé ne suit pas.
-// Les vidéos prêtes suivent avec leur fichier MP4 (rendues par HyperFrames ou déposées) : l'import les recrée
-// quand les concepts sont validés. Les autres (en échec, en cours) suivent pour mémoire seulement.
+// Toutes les vidéos créées (versions comprises, rendues par HyperFrames ou déposées) suivent avec leur fichier
+// MP4 : l'import les recrée quand les concepts sont validés. Les productions en échec ou en cours suivent pour mémoire.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Requeteur } from "./base.ts";
@@ -37,13 +37,25 @@ export async function exporter(base: Requeteur, dossier: string, id: string) {
   }
   const { concepts: liste_concepts } = await concepts.lister(base, id);
   const { motions } = await motion.lister(base, id);
-  const videos = new Map<string, string>();
-  for (const m of motions as any[]) {
-    if (m.etat !== "pret" || !m.fichier) continue;
+  const essais = new Map((motions as any[]).map((m) => [`${m.concept}-${m.hook}`, m.essais]));
+  const videos = [];
+  for (const v of await motion.listerVersions(base, id)) {
     try {
-      videos.set(`${m.concept}-${m.hook}`, (await readFile(path.join(dossier, id, m.fichier))).toString("base64"));
+      const { chemin } = await motion.fichierVersion(base, dossier, id, v.id);
+      videos.push({
+        concept: v.concept,
+        hook: v.hook,
+        source: v.source,
+        nom_depot: v.nom_depot,
+        scenario: v.scenario,
+        consigne: v.consigne,
+        cree_le: v.cree_le,
+        actuelle: v.actuelle,
+        essais: essais.get(`${v.concept}-${v.hook}`) ?? 1,
+        contenu: (await readFile(chemin)).toString("base64"),
+      });
     } catch {
-      // Fichier disparu du poste : la vidéo suit pour mémoire, sans fichier.
+      // Fichier disparu du poste : la version ne suit pas.
     }
   }
   const liste_notes = await notes.lister(base, id);
@@ -85,8 +97,8 @@ export async function exporter(base: Requeteur, dossier: string, id: string) {
       source: m.source,
       nom_depot: m.nom_depot,
       modifie_le: m.modifie_le,
-      video: videos.get(`${m.concept}-${m.hook}`),
     })),
+    videos,
     notes: liste_notes.map((n: any) => ({ texte: n.texte, x: n.x, y: n.y, couleur: n.couleur, auteur: n.auteur })),
   };
 }
@@ -134,21 +146,23 @@ function lireImport(d: any) {
     };
   });
 
-  // Vidéos prêtes, avec un vrai MP4 : une vidéo illisible est laissée de côté, sans bloquer l'import.
-  const videos = etat !== "concepts_valides" ? [] : (Array.isArray(d.motions) ? d.motions : []).flatMap((m: any) => {
-    if (m?.etat !== "pret" || typeof m.video !== "string") return [];
-    if (!Number.isInteger(m.concept) || m.concept < 1 || m.concept > NB_CONCEPTS || !Number.isInteger(m.hook) || m.hook < 1 || m.hook > NB_HOOKS) return [];
-    const contenu = Buffer.from(m.video, "base64");
+  // Vidéos avec un vrai MP4 : une vidéo illisible est laissée de côté, sans bloquer l'import.
+  const videos: motion.VideoImportee[] = etat !== "concepts_valides" ? [] : (Array.isArray(d.videos) ? d.videos : []).flatMap((v: any) => {
+    if (typeof v?.contenu !== "string") return [];
+    if (!Number.isInteger(v.concept) || v.concept < 1 || v.concept > NB_CONCEPTS || !Number.isInteger(v.hook) || v.hook < 1 || v.hook > NB_HOOKS) return [];
+    const contenu = Buffer.from(v.contenu, "base64");
     if (contenu.length > motion.TAILLE_MAX_VIDEO || !motion.estMp4(contenu)) return [];
     return [{
-      concept: m.concept,
-      hook: m.hook,
+      concept: v.concept,
+      hook: v.hook,
       contenu,
-      scenario: m.scenario && typeof m.scenario === "object" ? m.scenario : null,
-      consigne: typeof m.consigne === "string" ? m.consigne.slice(0, 500) : "",
-      essais: Number.isInteger(m.essais) && m.essais >= 0 ? m.essais : 1,
-      source: m.source === "depot" ? "depot" : "hyperframes",
-      nom_depot: typeof m.nom_depot === "string" ? m.nom_depot.slice(0, 200) : null,
+      scenario: v.scenario && typeof v.scenario === "object" ? v.scenario : null,
+      consigne: typeof v.consigne === "string" ? v.consigne.slice(0, 500) : "",
+      essais: Number.isInteger(v.essais) && v.essais >= 0 ? v.essais : 1,
+      source: v.source === "depot" ? "depot" : "hyperframes",
+      nom_depot: typeof v.nom_depot === "string" ? v.nom_depot.slice(0, 200) : null,
+      cree_le: typeof v.cree_le === "string" && !Number.isNaN(Date.parse(v.cree_le)) ? v.cree_le : null,
+      actuelle: v.actuelle === true,
     }];
   });
 

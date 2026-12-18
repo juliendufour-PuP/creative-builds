@@ -485,7 +485,7 @@ label.bouton[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
 .tableau-statut:empty { display: none; }
 .tableau-statut.alerte { color: var(--alerte); background: var(--fond-alerte); }
 
-.tableau-grille { position: relative; display: grid; grid-template-columns: 250px 330px 360px 170px; column-gap: 96px; row-gap: 20px; align-items: center; width: max-content; }
+.tableau-grille { position: relative; display: grid; grid-template-columns: 250px 330px 360px max-content; column-gap: 96px; row-gap: 20px; align-items: center; width: max-content; }
 .tableau-liens { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .tableau-liens path { fill: none; stroke: var(--filet-fort); stroke-width: 1.25; }
 .tableau-colonne { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texte-doux); align-self: end; }
@@ -507,7 +507,11 @@ label.bouton[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
 .version { font-weight: 500; text-transform: none; letter-spacing: 0; }
 .palette-tableau { display: flex; gap: 6px; margin-top: 10px; }
 .palette-tableau span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--filet); }
-.carte-video { padding: 8px; width: 170px; }
+.carte-video { padding: 8px; min-width: 170px; justify-self: start; display: flex; gap: 10px; align-items: flex-start; }
+.version-video { margin: 0; width: 154px; flex: none; }
+.version-video figcaption { margin-top: 6px; font-size: 12px; color: var(--texte-doux, inherit); display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
+.version-video.actuelle video { outline: 2px solid var(--accent, #e8fe8a); outline-offset: 2px; }
+.en-cours-version { font-weight: 600; }
 .carte-video video { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: var(--rayon); background: #000; object-fit: cover; }
 .video-absente { display: grid; place-items: center; aspect-ratio: 9 / 16; border: 1px dashed var(--filet-fort); border-radius: var(--rayon); font-size: 13px; color: var(--texte-doux); text-align: center; padding: 8px; }
 

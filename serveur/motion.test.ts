@@ -159,8 +159,9 @@ test("génération : 9 vidéos produites, scénario enregistré, vidéo servie a
   assert.equal(exporte.motions.length, 9);
   assert.equal(exporte.motions.find((x: any) => x.concept === 2 && x.hook === 3).scenario.scenes[0].texte, "Hook 2.3");
   assert.equal(exporte.motions[0].fichier, undefined);
-  // Le fichier part avec l'export ; le faux rendu n'est pas un vrai MP4, l'import le laissera de côté.
-  assert.ok(exporte.motions[0].video);
+  // Chaque vidéo part avec son fichier ; le faux rendu n'est pas un vrai MP4, l'import le laissera de côté.
+  assert.equal(exporte.videos.length, 9);
+  assert.ok(exporte.videos.every((v: any) => v.contenu && v.actuelle));
   // Relancer ne refait pas les vidéos prêtes.
   const avant = rendu.etat.html.length;
   await essai.appeler("POST", `/api/lancements/${id}/motions`);
@@ -243,6 +244,8 @@ test("vidéo déposée sur un hook, puis export et import avec les fichiers", as
   // Pas un MP4 : refusé.
   assert.equal((await essai.deposer(`/api/lancements/${id}/motions/3/1/video?nom=x.mp4`, Buffer.from("pas une vidéo"), "application/octet-stream")).code, 415);
   const r = await essai.deposer(`/api/lancements/${id}/motions/3/1/video?nom=${encodeURIComponent("ugc-hook-1.mp4")}`, MP4, "application/octet-stream");
+  // Une deuxième vidéo devient une nouvelle version : la première est gardée.
+  const MP4_2 = Buffer.concat([MP4, Buffer.from("v2")]);
   assert.equal(r.code, 200, JSON.stringify(r.corps));
   const m = r.corps.motions.find((x: any) => x.concept === 3 && x.hook === 1);
   assert.equal(m.etat, "pret");
@@ -251,18 +254,24 @@ test("vidéo déposée sur un hook, puis export et import avec les fichiers", as
   const servie = await fetch(essai.url + m.video);
   assert.equal(servie.status, 200);
   assert.deepEqual(Buffer.from(await servie.arrayBuffer()), MP4);
+  assert.equal((await essai.deposer(`/api/lancements/${id}/motions/3/1/video?nom=v2.mp4`, MP4_2, "application/octet-stream")).code, 200);
+  const versions = (await essai.appeler("GET", `/api/lancements/${id}/videos`)).corps.videos;
+  assert.deepEqual(versions.map((v: any) => [v.nom_depot, v.actuelle]), [["ugc-hook-1.mp4", false], ["v2.mp4", true]]);
+  assert.deepEqual(Buffer.from(await (await fetch(essai.url + versions[0].video)).arrayBuffer()), MP4);
 
   // L'export emporte le fichier, l'import le recrée sur l'autre lancement.
   const exporte = (await essai.appeler("GET", `/api/lancements/${id}/export`)).corps;
-  const ligne = exporte.motions.find((x: any) => x.concept === 3 && x.hook === 1);
-  assert.equal(Buffer.from(ligne.video, "base64").toString("latin1", 4, 8), "ftyp");
+  const ligne = exporte.videos.find((x: any) => x.concept === 3 && x.hook === 1);
+  assert.equal(Buffer.from(ligne.contenu, "base64").toString("latin1", 4, 8), "ftyp");
   const importe = await essai.appeler("POST", "/api/lancements/import", exporte);
   assert.equal(importe.code, 201, JSON.stringify(importe.corps));
   const recrees = (await essai.appeler("GET", `/api/lancements/${importe.corps.lancement.id}/motions`)).corps.motions;
   assert.equal(recrees.length, 1);
   assert.equal(recrees[0].source, "depot");
   const copie = await fetch(essai.url + recrees[0].video);
-  assert.deepEqual(Buffer.from(await copie.arrayBuffer()), MP4);
+  assert.deepEqual(Buffer.from(await copie.arrayBuffer()), MP4_2);
+  const versionsImportees = (await essai.appeler("GET", `/api/lancements/${importe.corps.lancement.id}/videos`)).corps.videos;
+  assert.deepEqual(versionsImportees.map((v: any) => [v.nom_depot, v.actuelle]), [["ugc-hook-1.mp4", false], ["v2.mp4", true]]);
 });
 
 test("dépôt refusé tant que les concepts ne sont pas validés", async () => {

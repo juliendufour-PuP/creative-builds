@@ -143,8 +143,15 @@ export function vueTableau({ lancement, nbConcepts = 3, nbHooks = 3 }) {
   let relier = []; // [source, cible]
   let grille = null;
   let liens = null;
-  function dessinerWorkflow(concepts, motions) {
+  function dessinerWorkflow(concepts, motions, versions = []) {
   const parCle = new Map(motions.map((m) => [`${m.concept}-${m.hook}`, m]));
+  // Toutes les vidéos créées pour chaque hook, de la plus ancienne à la plus récente.
+  const versionsParCle = new Map();
+  for (const v of versions) {
+    const cle = `${v.concept}-${v.hook}`;
+    if (!versionsParCle.has(cle)) versionsParCle.set(cle, []);
+    versionsParCle.get(cle).push(v);
+  }
   // Wireframe : sans concepts rédigés, des cases vides montrent ce que le lancement va produire.
   if (!concepts.length) {
     concepts = Array.from({ length: nbConcepts }, (_, i) => ({
@@ -211,12 +218,27 @@ export function vueTableau({ lancement, nbConcepts = 3, nbHooks = 3 }) {
         sc?.scenes?.length ? h("ol", { class: "scenes" }, ...sc.scenes.map((x) => h("li", { texte: x.texte }))) : null,
         sc?.appel ? h("p", { class: "detail" }, h("strong", { texte: "Appel : " }), sc.appel) : null,
       );
+      const liste = versionsParCle.get(`${c.rang}-${k.rang}`) ?? [];
+      const enProduction = m && m.etat !== "pret" ? h("div", { class: "video-absente", texte: m.etat === "echec" ? "Échec du rendu" : "En cours" }) : null;
       const carteVideo = h(
         "article",
-        { class: `tableau-carte carte-video${k.rang === 1 ? " debut-groupe" : ""}${m?.video ? "" : " filaire"}` },
-        m?.video
-          ? h("video", { src: `${m.video}#t=1.6`, controls: true, preload: "metadata", playsinline: true, "aria-label": `Vidéo du concept ${c.rang}, hook ${k.rang}` })
-          : h("div", { class: "video-absente", texte: m ? (m.etat === "echec" ? "Échec du rendu" : "En cours") : "Pas encore de vidéo" }),
+        { class: `tableau-carte carte-video${k.rang === 1 ? " debut-groupe" : ""}${liste.length ? "" : " filaire"}`, "aria-label": `Vidéos du concept ${c.rang}, hook ${k.rang}` },
+        ...liste.map((v, i) =>
+          h(
+            "figure",
+            { class: `version-video${v.actuelle ? " actuelle" : ""}` },
+            h("video", { src: `${v.video}#t=1.6`, controls: true, preload: "metadata", playsinline: true, "aria-label": `Concept ${c.rang}, hook ${k.rang}, version ${i + 1}` }),
+            h(
+              "figcaption",
+              { title: v.nom_depot ?? "" },
+              h("span", { class: `badge-style ${v.source === "depot" ? "badge-ugc" : "badge-affiche"}`, texte: v.source === "depot" ? "Déposée" : v.scenario?.style === "ugc" ? "UGC" : "HyperFrames" }),
+              ` v${i + 1}`,
+              v.actuelle ? h("span", { class: "en-cours-version", texte: " · en cours" }) : null,
+            ),
+          ),
+        ),
+        enProduction,
+        liste.length || enProduction ? null : h("div", { class: "video-absente", texte: "Pas encore de vidéo" }),
       );
       styler(carteHook, { gridColumn: "3", gridRow: String(ligne) });
       styler(carteVideo, { gridColumn: "4", gridRow: String(ligne) });
@@ -367,14 +389,19 @@ export function vueTableau({ lancement, nbConcepts = 3, nbHooks = 3 }) {
   async function montrer() {
     await vider();
     signaler("Chargement du tableau…");
-    let concepts, motions, notes;
+    let concepts, motions, notes, videos;
     try {
-      [{ concepts }, { motions }, { notes }] = await Promise.all([api("GET", `${base}/concepts`), api("GET", `${base}/motions`), api("GET", `${base}/notes`)]);
+      [{ concepts }, { motions }, { notes }, { videos }] = await Promise.all([
+        api("GET", `${base}/concepts`),
+        api("GET", `${base}/motions`),
+        api("GET", `${base}/notes`),
+        api("GET", `${base}/videos`).catch(() => ({ videos: [] })),
+      ]);
     } catch (e) {
       signaler(e.message, true);
       return;
     }
-    dessinerWorkflow(concepts, motions);
+    dessinerWorkflow(concepts, motions, videos);
     couche.replaceChildren();
     notes.forEach(dessinerNote);
     appliquer();

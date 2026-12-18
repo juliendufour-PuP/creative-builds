@@ -24,6 +24,36 @@ export const TAILLE_MAX_VIDEO = 200 * 1024 * 1024;
 // Un MP4 (ou MOV) commence par une boîte « ftyp » : c'est ce qui est contrôlé, pas le nom du fichier.
 export const estMp4 = (o: Buffer) => o.length > 12 && o.toString("latin1", 4, 8) === "ftyp";
 
+type Version = { fichier: string; source: string; nom_depot?: string | null; scenario?: unknown; consigne?: string; cree_le?: string | null };
+// Chaque vidéo créée devient une version du hook : rien n'est effacé quand une nouvelle arrive.
+async function archiver(base: Requeteur, id: string, c: number, k: number, v: Version) {
+  await base.query(
+    `INSERT INTO creative.videos (lancement, concept, hook, fichier, source, nom_depot, scenario, consigne, cree_le)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, coalesce($9::timestamptz, now()))`,
+    [id, c, k, v.fichier, v.source, v.nom_depot ?? null, v.scenario ? JSON.stringify(v.scenario) : null, v.consigne ?? "", v.cree_le ?? null],
+  );
+}
+
+// Toutes les vidéos d'un lancement, de la plus ancienne à la plus récente pour chaque hook.
+export async function listerVersions(base: Requeteur, id: string) {
+  await lancements.lire(base, id);
+  const r = await base.query(
+    `SELECT v.id, v.concept, v.hook, v.fichier, v.source, v.nom_depot, v.scenario, v.consigne, v.cree_le, (m.fichier = v.fichier) AS actuelle
+     FROM creative.videos v LEFT JOIN creative.motions m ON m.lancement = v.lancement AND m.concept = v.concept AND m.hook = v.hook
+     WHERE v.lancement = $1 ORDER BY v.concept, v.hook, v.cree_le, v.id`,
+    [id],
+  );
+  return r.rows.map(({ fichier, ...v }) => ({ ...v, actuelle: Boolean(v.actuelle), video: `/api/lancements/${id}/videos/${v.id}` }));
+}
+
+// Fichier d'une version, pour la servir.
+export async function fichierVersion(base: Requeteur, dossierFichiers: string, id: string, vid: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(vid)) throw new ErreurMetier(404, "Vidéo introuvable");
+  const r = await base.query("SELECT fichier, concept, hook FROM creative.videos WHERE lancement = $1 AND id = $2", [id, vid]);
+  if (!r.rows[0]) throw new ErreurMetier(404, "Vidéo introuvable");
+  return { chemin: path.join(dossierFichiers, id, r.rows[0].fichier), concept: r.rows[0].concept, hook: r.rows[0].hook };
+}
+
 // File d'attente du poste : une vidéo à la fois (le rendu occupe Chrome et le processeur).
 type Tache = { id: string; concept: number; hook: number; moyens: Moyens; base: Requeteur };
 const file: Tache[] = [];
@@ -142,7 +172,7 @@ async function produire(t: Tache) {
     await mkdir(path.join(moyens.dossierFichiers, t.id, "motion"), { recursive: true });
     await moyens.rendeur.rendre(projet, path.join(moyens.dossierFichiers, t.id, relatif), (p) => progres.set(cle, p));
     await etat(base, t, { etat: "pret", fichier: relatif, duree_ms: Date.now() - debut, message: "", source: "hyperframes", nom_depot: null });
-    if (ligne.fichier && ligne.fichier !== relatif) await rm(path.join(moyens.dossierFichiers, t.id, ligne.fichier), { force: true });
+    await archiver(base, t.id, t.concept, t.hook, { fichier: relatif, source: "hyperframes", scenario, consigne: ligne.consigne });
   } catch (e) {
     const message = e instanceof ErreurRendu || e instanceof ErreurRedaction || e instanceof ErreurMetier ? e.message : "La vidéo n'a pas pu être produite.";
     if (!(e instanceof ErreurRendu || e instanceof ErreurRedaction)) console.error("Génération motion :", e);
@@ -195,7 +225,6 @@ export async function deposer(base: Requeteur, dossierFichiers: string, id: stri
   const k = rang(hookTexte, NB_HOOKS);
   await exigerValide(base, id);
   if (!estMp4(contenu)) throw new ErreurMetier(415, "Déposez une vidéo au format MP4.");
-  const avant = (await base.query("SELECT fichier FROM creative.motions WHERE lancement = $1 AND concept = $2 AND hook = $3", [id, c, k])).rows[0];
   const relatif = `motion/c${c}-h${k}-${Date.now()}.mp4`;
   await mkdir(path.join(dossierFichiers, id, "motion"), { recursive: true });
   await writeFile(path.join(dossierFichiers, id, relatif), contenu);
@@ -210,16 +239,21 @@ export async function deposer(base: Requeteur, dossierFichiers: string, id: stri
     await rm(path.join(dossierFichiers, id, relatif), { force: true });
     throw new ErreurMetier(409, "Cette vidéo est en cours de production : attendez la fin pour en déposer une autre.");
   }
-  if (avant?.fichier && avant.fichier !== relatif) await rm(path.join(dossierFichiers, id, avant.fichier), { force: true });
+  await archiver(base, id, c, k, { fichier: relatif, source: "depot", nom_depot: nom.trim().slice(0, 200) || null });
   return lister(base, id);
 }
 
-// Import : vidéos prêtes venues d'un autre poste, avec leurs fichiers (déjà contrôlés par echange.ts).
-export async function recreer(base: Requeteur, dossierFichiers: string, id: string, videos: { concept: number; hook: number; contenu: Buffer; scenario: unknown; consigne: string; essais: number; source: string; nom_depot: string | null }[]) {
+// Import : vidéos venues d'un autre poste, avec leurs fichiers (déjà contrôlés par echange.ts).
+// Toutes deviennent des versions ; celle marquée « actuelle » redevient la vidéo en cours du hook.
+export type VideoImportee = { concept: number; hook: number; contenu: Buffer; scenario: unknown; consigne: string; essais: number; source: string; nom_depot: string | null; cree_le: string | null; actuelle: boolean };
+export async function recreer(base: Requeteur, dossierFichiers: string, id: string, videos: VideoImportee[]) {
+  let n = 0;
   for (const v of videos) {
-    const relatif = `motion/c${v.concept}-h${v.hook}-${Date.now()}.mp4`;
+    const relatif = `motion/c${v.concept}-h${v.hook}-${Date.now()}-${n++}.mp4`;
     await mkdir(path.join(dossierFichiers, id, "motion"), { recursive: true });
     await writeFile(path.join(dossierFichiers, id, relatif), v.contenu);
+    await archiver(base, id, v.concept, v.hook, { fichier: relatif, source: v.source, nom_depot: v.nom_depot, scenario: v.scenario, consigne: v.consigne, cree_le: v.cree_le });
+    if (!v.actuelle) continue;
     await base.query(
       `INSERT INTO creative.motions (lancement, concept, hook, etat, fichier, scenario, consigne, essais, source, nom_depot)
        VALUES ($1, $2, $3, 'pret', $4, $5::jsonb, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,

@@ -325,6 +325,21 @@ async function traiterApi(requete: http.IncomingMessage, reponse: http.ServerRes
       return repondre(405, { erreur: "Méthode non permise" });
     }
 
+    // Toutes les vidéos créées (versions) : /videos, /videos/<id> (le fichier).
+    const routeVideos = /^\/api\/lancements\/([^/]+)\/videos(?:\/([^/]+))?$/.exec(chemin);
+    if (routeVideos) {
+      const [, id, vid] = routeVideos;
+      if (methode !== "GET") return repondre(405, { erreur: "Méthode non permise" });
+      if (!vid) return repondre(200, { videos: await motion.listerVersions(base, id) });
+      const { chemin: fichier, concept, hook } = await motion.fichierVersion(base, dossierFichiers, id, vid);
+      let nom: string | undefined;
+      if (params.get("telecharger")) {
+        const l = await lancements.lire(base, id);
+        nom = `${l.client} - concept ${concept} - hook ${hook}.mp4`.replace(/[\u0000-\u001f\\/:*?"<>|]/g, " ");
+      }
+      return await servirVideo(requete, reponse, fichier, nom);
+    }
+
     // Notes du tableau blanc : /notes, /notes/<id>.
     const routeNotes = /^\/api\/lancements\/([^/]+)\/notes(?:\/([^/]+))?$/.exec(chemin);
     if (routeNotes) {
