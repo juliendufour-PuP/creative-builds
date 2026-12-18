@@ -11,25 +11,14 @@
 <body>
   <header class="entete">
     <a class="marque" href="#/">Creative Builds</a>
-    <nav class="nav-projecteur" aria-label="Sections">
-      <span class="projecteur" aria-hidden="true"></span>
-      <a href="#/" data-route="liste">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
-        <span>Lancements</span>
-      </a>
-      <a href="#/nouveau" data-route="nouveau">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>
-        <span>Créer</span>
-      </a>
-      <a href="#/referentiel" data-route="referentiel">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v14.5H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 20A2.5 2.5 0 0 1 7 17.5h12.5V21H7a2.5 2.5 0 0 1-2.5-1"/></svg>
-        <span>Référentiel</span>
-      </a>
-    </nav>
+    <div class="choix-lancement" id="choix-lancement"></div>
     <span class="compte" id="compte"></span>
     <div class="choix-theme" id="choix-theme"></div>
   </header>
-  <main class="page" id="page" tabindex="-1"></main>
+  <div class="coque">
+    <aside class="laterale" id="laterale" aria-label="Menu"></aside>
+    <main class="page" id="page" tabindex="-1"></main>
+  </div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

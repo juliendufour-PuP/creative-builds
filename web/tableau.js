@@ -16,31 +16,9 @@ const DELAI_ENREGISTREMENT = 600;
 // La politique de sécurité refuse l'attribut style : les positions passent par le CSSOM.
 const styler = (element, styles) => (Object.assign(element.style, styles), element);
 
-// Accès au tableau, dans l'aperçu du workflow : le bouton apparaît quand la génération des vidéos est finie.
-export function accesTableau({ lancement }) {
-  const bouton = h("button", { type: "button", class: "bouton bouton-principal", texte: "Ouvrir le tableau blanc", hidden: true });
-  const aide = h("p", { class: "aide", texte: "Le tableau blanc s'ouvre quand les vidéos sont générées : tout le workflow sur une seule vue, avec vos notes." });
-  const bloc = h("div", { class: "acces-tableau" }, bouton, aide);
-  const mettreAJour = (motions) => {
-    const fini = motions.length > 0 && !motions.some((m) => EN_COURS.includes(m.etat));
-    bouton.hidden = !fini;
-    aide.textContent = fini
-      ? "Tout le workflow sur une seule vue : concepts, hooks, scénarios et vidéos, avec des notes que vous pouvez poser, déplacer et modifier."
-      : "Le tableau blanc s'ouvre quand les vidéos sont générées : tout le workflow sur une seule vue, avec vos notes.";
-  };
-  api("GET", `/api/lancements/${lancement.id}/motions`)
-    .then((d) => mettreAJour(d.motions))
-    .catch(() => {});
-  const surMotions = (e) => {
-    if (!bloc.isConnected) return document.removeEventListener("cb:motions", surMotions);
-    mettreAJour(e.detail.motions);
-  };
-  document.addEventListener("cb:motions", surMotions);
-  bouton.addEventListener("click", () => ouvrirTableau({ lancement, retour: bouton }));
-  return bloc;
-}
-
-export async function ouvrirTableau({ lancement, retour }) {
+// Tableau blanc d'un lancement, affichage principal de son atelier. Tant que rien n'est rédigé,
+// il montre le wireframe du workflow : des cases « à rédiger » à la place des concepts et des hooks.
+export function vueTableau({ lancement, nbConcepts = 3, nbHooks = 3 }) {
   const base = `/api/lancements/${lancement.id}`;
   const statut = h("p", { class: "tableau-statut", role: "status" });
   const signaler = (texte, erreur = false) => {
@@ -49,15 +27,15 @@ export async function ouvrirTableau({ lancement, retour }) {
   };
   const zoomTexte = h("span", { class: "tableau-zoom", "aria-live": "polite" });
   const monde = h("div", { class: "tableau-monde" });
-  const fond = h("div", { class: "tableau-fond", tabindex: "-1" }, monde);
+  const fond = h("div", { class: "tableau-fond", tabindex: "0", "aria-label": "Fond du tableau : flèches pour vous déplacer" }, monde);
   const boutonNote = h("button", { type: "button", class: "bouton bouton-principal", texte: "Ajouter une note" });
-  const dialogue = h(
-    "dialog",
+  const element = h(
+    "section",
     { class: "tableau", "aria-label": `Tableau blanc : ${lancement.client}` },
     h(
       "div",
       { class: "tableau-barre" },
-      h("div", { class: "tableau-titre" }, h("h2", { texte: "Tableau blanc" }), h("p", { class: "aide", texte: `${lancement.client} · ${lancement.produit}` })),
+      h("p", { class: "aide tableau-aide", texte: "Glissez le fond pour vous déplacer, molette pour zoomer, double-clic pour poser une note." }),
       h(
         "div",
         { class: "tableau-outils" },
@@ -66,15 +44,11 @@ export async function ouvrirTableau({ lancement, retour }) {
         zoomTexte,
         h("button", { type: "button", class: "bouton bouton-icone", "aria-label": "Zoomer", texte: "+", onclick: () => zoomer(1.2) }),
         h("button", { type: "button", class: "bouton", texte: "Tout voir", onclick: () => toutVoir() }),
-        h("button", { type: "button", class: "bouton", texte: "Fermer", onclick: () => dialogue.close() }),
       ),
     ),
-    h("p", { class: "aide tableau-aide", texte: "Glissez le fond pour vous déplacer, molette pour zoomer. Double-cliquez sur le fond pour poser une note ; déplacez-la par sa barre." }),
     fond,
     statut,
   );
-  document.body.append(dialogue);
-  dialogue.showModal();
 
   // --- Vue : déplacement et zoom ---
   const vue = { x: 40, y: 20, k: 1 };
@@ -161,29 +135,29 @@ export async function ouvrirTableau({ lancement, retour }) {
     appliquer();
   });
 
-  // --- Fermeture : les enregistrements en attente partent avant de retirer le tableau ---
+  // Les enregistrements en attente partent quand on quitte le tableau (autre étape, autre écran).
   const enAttente = new Map();
-  dialogue.addEventListener("close", async () => {
-    await Promise.allSettled([...enAttente.values()].map((f) => f()));
-    dialogue.remove();
-    retour?.focus();
-  });
+  const vider = () => Promise.allSettled([...enAttente.values()].map((f) => f()));
 
   // --- Contenu du workflow ---
-  signaler("Chargement du tableau…");
-  let concepts, motions, notes;
-  try {
-    [{ concepts }, { motions }, { notes }] = await Promise.all([api("GET", `${base}/concepts`), api("GET", `${base}/motions`), api("GET", `${base}/notes`)]);
-  } catch (e) {
-    signaler(e.message, true);
-    return;
-  }
+  let relier = []; // [source, cible]
+  let grille = null;
+  let liens = null;
+  function dessinerWorkflow(concepts, motions) {
   const parCle = new Map(motions.map((m) => [`${m.concept}-${m.hook}`, m]));
-  const grille = h("div", { class: "tableau-grille" });
-  const liens = s("svg", { class: "tableau-liens", "aria-hidden": "true" });
-  monde.append(liens, grille);
+  // Wireframe : sans concepts rédigés, des cases vides montrent ce que le lancement va produire.
+  if (!concepts.length) {
+    concepts = Array.from({ length: nbConcepts }, (_, i) => ({
+      rang: i + 1,
+      filaire: true,
+      hooks: Array.from({ length: nbHooks }, (_, j) => ({ rang: j + 1 })),
+    }));
+  }
+  grille = h("div", { class: "tableau-grille" });
+  liens = s("svg", { class: "tableau-liens", "aria-hidden": "true" });
+  relier = [];
 
-  const nbHooks = concepts.reduce((n, c) => n + c.hooks.length, 0);
+  const totalHooks = concepts.reduce((n, c) => n + c.hooks.length, 0);
   ["Produit", "Concepts", "Hooks et scénarios", "Vidéos"].forEach((t, i) =>
     grille.append(styler(h("h3", { class: "tableau-colonne", texte: t }), { gridColumn: String(i + 1), gridRow: "1" })),
   );
@@ -199,22 +173,23 @@ export async function ouvrirTableau({ lancement, retour }) {
     contraintes.ton ? h("p", { class: "detail" }, h("strong", { texte: "Ton : " }), contraintes.ton) : null,
     palette.length ? h("div", { class: "palette-tableau", "aria-label": `Palette : ${palette.join(", ")}` }, ...palette.map((c) => styler(h("span", { title: c }), { background: c }))) : null,
   );
-  styler(produit, { gridColumn: "1", gridRow: `2 / ${nbHooks + 2}` });
+  styler(produit, { gridColumn: "1", gridRow: `2 / ${totalHooks + 2}` });
   grille.append(produit);
 
-  const relier = []; // [source, cible]
   let ligne = 2;
   for (const c of concepts) {
     const debut = ligne;
-    const carteConcept = h(
-      "article",
-      { class: "tableau-carte carte-concept" },
-      h("p", { class: "surtitre", texte: `Concept ${c.rang}` }),
-      h("h4", { texte: c.motivation }),
-      h("p", { class: "detail" }, h("strong", { texte: "Frein levé : " }), c.frein),
-      h("p", { class: "detail" }, h("strong", { texte: "Bénéfice : " }), c.benefice),
-      c.description ? h("p", { class: "detail description", texte: c.description }) : null,
-    );
+    const carteConcept = c.filaire
+      ? h("article", { class: "tableau-carte carte-concept filaire" }, h("p", { class: "surtitre", texte: `Concept ${c.rang}` }), h("p", { class: "detail", texte: "À rédiger à l'étape Concepts et hooks" }))
+      : h(
+          "article",
+          { class: "tableau-carte carte-concept" },
+          h("p", { class: "surtitre", texte: `Concept ${c.rang}` }),
+          h("h4", { texte: c.motivation }),
+          h("p", { class: "detail" }, h("strong", { texte: "Frein levé : " }), c.frein),
+          h("p", { class: "detail" }, h("strong", { texte: "Bénéfice : " }), c.benefice),
+          c.description ? h("p", { class: "detail description", texte: c.description }) : null,
+        );
     styler(carteConcept, { gridColumn: "2", gridRow: `${debut} / span ${c.hooks.length}` });
     grille.append(carteConcept);
     relier.push([produit, carteConcept]);
@@ -223,7 +198,7 @@ export async function ouvrirTableau({ lancement, retour }) {
       const sc = m?.scenario;
       const carteHook = h(
         "article",
-        { class: `tableau-carte carte-hook${k.rang === 1 ? " debut-groupe" : ""}` },
+        { class: `tableau-carte carte-hook${k.rang === 1 ? " debut-groupe" : ""}${k.texte ? "" : " filaire"}` },
         h(
           "p",
           { class: "surtitre" },
@@ -231,16 +206,16 @@ export async function ouvrirTableau({ lancement, retour }) {
           sc ? h("span", { class: `badge-style badge-${sc.style}`, texte: sc.style === "ugc" ? "UGC" : "Affiche" }) : null,
           m?.essais > 1 ? h("span", { class: "version", texte: `version ${m.essais}` }) : null,
         ),
-        h("h4", { texte: `« ${k.texte} »` }),
+        k.texte ? h("h4", { texte: `« ${k.texte} »` }) : h("p", { class: "detail", texte: "À rédiger" }),
         sc?.scenes?.length ? h("ol", { class: "scenes" }, ...sc.scenes.map((x) => h("li", { texte: x.texte }))) : null,
         sc?.appel ? h("p", { class: "detail" }, h("strong", { texte: "Appel : " }), sc.appel) : null,
       );
       const carteVideo = h(
         "article",
-        { class: `tableau-carte carte-video${k.rang === 1 ? " debut-groupe" : ""}` },
+        { class: `tableau-carte carte-video${k.rang === 1 ? " debut-groupe" : ""}${m?.video ? "" : " filaire"}` },
         m?.video
           ? h("video", { src: `${m.video}#t=1.6`, controls: true, preload: "metadata", playsinline: true, "aria-label": `Vidéo du concept ${c.rang}, hook ${k.rang}` })
-          : h("div", { class: "video-absente", texte: m ? (m.etat === "echec" ? "Échec du rendu" : "En cours") : "Pas de vidéo" }),
+          : h("div", { class: "video-absente", texte: m ? (m.etat === "echec" ? "Échec du rendu" : "En cours") : "Pas encore de vidéo" }),
       );
       styler(carteHook, { gridColumn: "3", gridRow: String(ligne) });
       styler(carteVideo, { gridColumn: "4", gridRow: String(ligne) });
@@ -248,6 +223,10 @@ export async function ouvrirTableau({ lancement, retour }) {
       relier.push([carteConcept, carteHook], [carteHook, carteVideo]);
       ligne++;
     }
+  }
+  monde.querySelector(".tableau-grille")?.remove();
+  monde.querySelector(".tableau-liens")?.remove();
+  monde.prepend(liens, grille);
   }
 
   const tracerLiens = () => {
@@ -382,12 +361,34 @@ export async function ouvrirTableau({ lancement, retour }) {
     ajouterNote(p.x - 110 + Math.random() * 40, p.y - 60 + Math.random() * 40);
   });
 
-  notes.forEach(dessinerNote);
-  appliquer();
-  requestAnimationFrame(() => {
-    tracerLiens();
-    toutVoir();
-    signaler(notes.length ? `${notes.length} note${notes.length > 1 ? "s" : ""} sur le tableau.` : "Aucune note pour l'instant.");
-  });
-  document.fonts?.ready.then(tracerLiens);
+  // Chaque affichage relit le workflow et les notes : les vidéos ont pu avancer entre-temps.
+  let premier = true;
+  async function montrer() {
+    await vider();
+    signaler("Chargement du tableau…");
+    let concepts, motions, notes;
+    try {
+      [{ concepts }, { motions }, { notes }] = await Promise.all([api("GET", `${base}/concepts`), api("GET", `${base}/motions`), api("GET", `${base}/notes`)]);
+    } catch (e) {
+      signaler(e.message, true);
+      return;
+    }
+    dessinerWorkflow(concepts, motions);
+    couche.replaceChildren();
+    notes.forEach(dessinerNote);
+    appliquer();
+    requestAnimationFrame(() => {
+      tracerLiens();
+      if (premier) toutVoir();
+      premier = false;
+      signaler(
+        !concepts.length
+          ? "Wireframe du workflow : il se remplit au fil des étapes."
+          : notes.length ? `${notes.length} note${notes.length > 1 ? "s" : ""} sur le tableau.` : "Aucune note pour l'instant.",
+      );
+    });
+    document.fonts?.ready.then(tracerLiens);
+  }
+
+  return { element, montrer, quitter: vider };
 }

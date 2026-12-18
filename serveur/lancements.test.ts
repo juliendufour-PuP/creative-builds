@@ -114,6 +114,15 @@ test("JSON exigé", async () => {
   assert.equal(r.status, 415);
 });
 
+test("texte envoyé en Windows-1252 (PowerShell 5.1) : les accents sont gardés", async () => {
+  const corps = Buffer.from(JSON.stringify({ ...complet, client: "Atelier Brisé", produit: "Bougie parfumée coulée à la main" }), "latin1");
+  const r = await fetch(`${essai.url}/api/lancements`, { method: "POST", headers: { "x-cb": "1", "content-type": "application/json" }, body: corps });
+  assert.equal(r.status, 201);
+  const { lancement } = await r.json();
+  assert.equal(lancement.client, "Atelier Brisé");
+  assert.equal(lancement.produit, "Bougie parfumée coulée à la main");
+});
+
 test("grille à la demande", async () => {
   const r = await essai.appeler("GET", "/api/grille?levier=sma&videos=0");
   assert.equal(r.corps.videos, 0);

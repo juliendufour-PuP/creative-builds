@@ -5,12 +5,15 @@ import { dessinerSchema } from "./schema.js";
 import { carteConcepts } from "./concepts.js";
 import { vueReferentiel } from "./referentiel.js";
 import { carteMotion } from "./motion.js";
-import { accesTableau } from "./tableau.js";
-import { navigationProjecteur } from "./navigation.js";
+import { vueTableau } from "./tableau.js";
+import { lateraleGenerale, lateraleLancement, choixLancement } from "./navigation.js";
 
 const page = document.getElementById("page");
 const compte = document.getElementById("compte");
+const choix = choixLancement(document.getElementById("choix-lancement"));
 let reglages = null;
+// Écran affiché : un lancement change d'étape sans être reconstruit.
+let ecran = null;
 
 const cle = (c) => `${c.concept}.${c.hook}.${c.placement}`;
 
@@ -48,20 +51,15 @@ const POSITIONS = {
   relecture: [5, ""],
   valise_prete: [6, ""],
 };
-function parcours(etat) {
+// Avancement d'un lancement, en segments : un par étape du parcours.
+function avancement(etat) {
   const position = POSITIONS[etat];
   if (!position) return null;
-  const [rang, precision] = position;
+  const [rang] = position;
   return h(
-    "ol",
-    { class: "parcours", "aria-label": "Étapes du lancement" },
-    ...ETAPES.map((nom, i) =>
-      h(
-        "li",
-        { class: i < rang ? "fait" : null, "aria-current": i === rang ? "step" : null },
-        h("span", {}, nom, i === rang && precision ? h("span", { class: "precision", texte: precision }) : null),
-      ),
-    ),
+    "span",
+    { class: "avancement", role: "img", "aria-label": `Étape ${rang + 1} sur ${ETAPES.length} : ${ETAPES[rang]}` },
+    ...ETAPES.map((_, i) => h("i", { class: i < rang ? "fait" : i === rang ? "en-cours" : null })),
   );
 }
 
@@ -104,6 +102,8 @@ function boutonImport() {
 // --- Liste des lancements ---
 async function vueListe() {
   document.title = "Lancements · Creative Builds";
+  lateraleGenerale("liste");
+  choix.actualiser(null);
   const { lancements } = await api("GET", "/api/lancements");
   const { leviers } = await chargerReglages();
   const nomLevier = (id) => leviers.find((l) => l.id === id)?.nom ?? id;
@@ -128,11 +128,14 @@ async function vueListe() {
     h(
       "tr",
       {},
-      h("td", { class: "c-client" }, h("a", { href: `#/lancement/${l.id}`, texte: l.client })),
-      h("td", { class: "c-produit", texte: l.produit }),
-      h("td", { "data-libelle": "Levier", texte: nomLevier(l.levier) }),
+      h(
+        "td",
+        { class: "c-client" },
+        h("a", { href: `#/lancement/${l.id}`, texte: l.client }),
+        h("span", { class: "c-produit", title: l.produit, texte: `${nomLevier(l.levier)} · ${l.produit}` }),
+      ),
       h("td", { class: "c-etat" }, h("span", { class: classeEtat(l.etat), texte: ETATS[l.etat] ?? l.etat })),
-      h("td", { "data-libelle": "Auteur", texte: l.auteur }),
+      h("td", { class: "c-avancement", "data-libelle": "Avancement" }, avancement(l.etat)),
       h("td", { class: "c-date", "data-libelle": "Modifié le", texte: dateLisible(l.modifie_le) }),
     ),
   );
@@ -143,8 +146,8 @@ async function vueListe() {
       { class: "carte carte-tableau" },
       h(
         "table",
-        { class: "liste" },
-        h("thead", {}, h("tr", {}, ...["Client", "Produit", "Levier", "État", "Auteur", "Modifié le"].map((t) => h("th", { scope: "col", texte: t })))),
+        { class: "liste liste-condensee" },
+        h("thead", {}, h("tr", {}, ...["Lancement", "État", "Avancement", "Modifié le"].map((t) => h("th", { scope: "col", texte: t })))),
         h("tbody", {}, ...lignes),
       ),
     ),
@@ -152,12 +155,12 @@ async function vueListe() {
 }
 
 // --- Réglage d'un lancement ---
-async function vueLancement(id) {
+async function vueLancement(id, etapeDemandee) {
   const tousReglages = await chargerReglages();
   const { leviers, contraintes, concepts, hooks, nb_videos_defaut, tarifs, nb_references, plafond_defaut } = tousReglages;
   const lancement = id ? (await api("GET", `/api/lancements/${id}`)).lancement : null;
   const modifiable = !lancement || lancement.etat === "brouillon";
-  document.title = `${lancement ? lancement.client : "Nouveau lancement"} · Creative Builds`;
+  choix.actualiser(lancement ?? "nouveau");
 
   const etat = {
     levier: lancement?.levier ?? leviers[0].id,
@@ -305,7 +308,7 @@ async function vueLancement(id) {
           etat.concepts = liste;
           if (etat.base) redessiner();
         },
-        surEtat: () => naviguer(),
+        surEtat: () => naviguer(true),
       })
     : null;
 
@@ -324,6 +327,10 @@ async function vueLancement(id) {
     message.textContent = "Modifications non enregistrées";
   };
   const enregistrer = h("button", { type: "submit", class: "bouton bouton-principal", texte: "Enregistrer le brouillon" });
+  const barreActions = h("div", { class: "actions barre-actions" }, enregistrer, h("span", { class: "aide", texte: "Le brouillon garde le brief, les éléments et le budget." }));
+  // Une étape = un panneau ; le tableau blanc, hors du formulaire, est l'affichage principal.
+  const panneau = (cle, ...enfants) => h("div", { class: "panneau", "data-panneau": cle, hidden: true }, ...enfants);
+  const tableau = lancement ? vueTableau({ lancement, nbConcepts: concepts, nbHooks: hooks }) : null;
   const formulaire = h(
     "form",
     {
@@ -349,7 +356,7 @@ async function vueLancement(id) {
           const reponse = lancement ? await api("PATCH", `/api/lancements/${lancement.id}`, corps) : await api("POST", "/api/lancements", corps);
           if (!lancement) {
             sessionStorage.setItem("message", "Brouillon enregistré");
-            location.hash = `#/lancement/${reponse.lancement.id}`;
+            location.hash = `#/lancement/${reponse.lancement.id}/elements`;
             return;
           }
           etat.enAttente = false;
@@ -366,82 +373,74 @@ async function vueLancement(id) {
             premier ??= cible.controle;
           }
           message.replaceChildren(alerte(premier ? "Certains champs sont à corriger." : erreur.message));
+          // Le premier champ à corriger peut être dans une autre étape : on l'ouvre.
+          const panneauErreur = premier?.closest(".panneau");
+          if (panneauErreur) montrer(panneauErreur.dataset.panneau, false);
           premier?.focus();
         } finally {
           enregistrer.removeAttribute("aria-busy");
         }
       },
     },
-    modifiable ? null : concepts_,
-    motion_,
-    h(
-      "section",
-      { class: "carte", id: "partie-lancement" },
-      h("h2", { texte: "Le lancement" }),
+    panneau(
+      "brief",
       h(
-        "div",
-        { class: "grille-champs" },
-        champ("client", "Client", client, { obligatoire: true }),
-        champ("levier", "Levier", selectLevier, { obligatoire: true }),
-        champ("produit", "Produit", produit, { obligatoire: true, aide: "Un seul produit ou une seule offre par lancement." }),
-        champ("objectif", "Objectif de campagne", objectif, { obligatoire: true }),
+        "section",
+        { class: "carte", id: "partie-lancement" },
+        h("h2", { texte: "Le lancement" }),
+        h(
+          "div",
+          { class: "grille-champs" },
+          champ("client", "Client", client, { obligatoire: true }),
+          champ("levier", "Levier", selectLevier, { obligatoire: true }),
+          champ("produit", "Produit", produit, { obligatoire: true, aide: "Un seul produit ou une seule offre par lancement." }),
+          champ("objectif", "Objectif de campagne", objectif, { obligatoire: true }),
+        ),
+        champ("recommandation", "Recommandation de Creative Intelligence", recommandation, { aide: "Collez ici la recommandation telle qu'elle a été rendue." }),
       ),
-      champ("recommandation", "Recommandation de Creative Intelligence", recommandation, { aide: "Collez ici la recommandation telle qu'elle a été rendue." }),
+      h("section", { class: "carte", id: "partie-contraintes" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
     ),
-    elements,
-    marque.element,
-    h(
-      "section",
-      { class: "carte", id: "partie-workflow" },
-      h("h2", { texte: "Aperçu du workflow" }),
-      h("p", {
-        class: "aide",
-        texte: modifiable
-          ? "Rien n'est encore produit. Le schéma montre ce que le lancement va créer : 3 concepts, 9 hooks et 27 assets."
-          : "Le schéma se remplit au fil des étapes : concepts et hooks d'abord, puis images et vidéos.",
-      }),
+    panneau("elements", elements, marque.element),
+    panneau(
+      "workflow",
       h(
-        "div",
-        { class: "reglage-videos" },
-        h("label", { for: "curseur-videos", texte: "Nombre de vidéos" }),
-        curseur,
-        valeurCurseur,
+        "section",
+        { class: "carte", id: "partie-workflow" },
+        h("h2", { texte: "Aperçu du workflow" }),
+        h("p", {
+          class: "aide",
+          texte: modifiable
+            ? "Rien n'est encore produit. Le schéma montre ce que le lancement va créer : 3 concepts, 9 hooks et 27 assets."
+            : "Le schéma se remplit au fil des étapes : concepts et hooks d'abord, puis images et vidéos.",
+        }),
+        h("div", { class: "reglage-videos" }, h("label", { for: "curseur-videos", texte: "Nombre de vidéos" }), curseur, valeurCurseur),
+        zoneSchema,
+        h("div", { class: "legende" }, h("span", { class: "legende-video", texte: "Vidéo" }), h("span", { class: "legende-statique", texte: "Statique" }), totaux),
+        modifiable ? h("p", { class: "aide", texte: "Cliquez sur un emplacement pour le basculer entre vidéo et statique. Déplacer le curseur efface ces corrections." }) : null,
       ),
-      zoneSchema,
       h(
-        "div",
-        { class: "legende" },
-        h("span", { class: "legende-video", texte: "Vidéo" }),
-        h("span", { class: "legende-statique", texte: "Statique" }),
-        totaux,
+        "section",
+        { class: "carte", id: "partie-budget" },
+        h("h2", { texte: "Budget" }),
+        h("p", {
+          class: "aide",
+          texte: "Les vidéos motion design de l'essai sont rendues sur ce poste, sans frais. Les autres lignes estiment la génération FLORA (images de référence et 27 assets), pas encore branchée : elle s'arrêtera au plafond et attendra votre accord pour continuer.",
+        }),
+        h(
+          "table",
+          { class: "couts" },
+          h("thead", {}, h("tr", {}, h("th", { scope: "col", texte: "Étape" }), h("th", { scope: "col", texte: "Volume" }), h("th", { scope: "col", class: "montant", texte: "Coût estimé" }))),
+          estimations,
+        ),
+        h("p", { class: "aide", texte: "Tarifs estimés, pas encore mesurés sur une valise réelle. La rédaction des concepts et des hooks n'est pas comptée." }),
+        depassement,
+        h("div", { class: "champ champ-court" }, champ("plafond", "Plafond de dépense, en dollars", plafond)),
+        depense,
       ),
-      modifiable ? h("p", { class: "aide", texte: "Cliquez sur un emplacement pour le basculer entre vidéo et statique. Déplacer le curseur efface ces corrections." }) : null,
-      motion_ ? accesTableau({ lancement }) : null,
     ),
-    h("section", { class: "carte", id: "partie-contraintes" }, h("h2", { texte: "Contraintes" }), h("div", { class: "grille-champs" }, ...controlesContraintes.map((c) => c.bloc))),
-    h(
-      "section",
-      { class: "carte", id: "partie-budget" },
-      h("h2", { texte: "Budget" }),
-      h("p", {
-        class: "aide",
-        texte: "Les vidéos motion design de l'essai sont rendues sur ce poste, sans frais. Les autres lignes estiment la génération FLORA (images de référence et 27 assets), pas encore branchée : elle s'arrêtera au plafond et attendra votre accord pour continuer.",
-      }),
-      h(
-        "table",
-        { class: "couts" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", texte: "Étape" }), h("th", { scope: "col", texte: "Volume" }), h("th", { scope: "col", class: "montant", texte: "Coût estimé" }))),
-        estimations,
-      ),
-      h("p", { class: "aide", texte: "Tarifs estimés, pas encore mesurés sur une valise réelle. La rédaction des concepts et des hooks n'est pas comptée." }),
-      depassement,
-      h("div", { class: "champ champ-court" }, champ("plafond", "Plafond de dépense, en dollars", plafond)),
-      depense,
-    ),
-    modifiable ? concepts_ : null,
-    modifiable
-      ? h("div", { class: "actions barre-actions" }, enregistrer, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), exporter, message)
-      : h("div", { class: "actions barre-actions" }, h("a", { class: "bouton", href: "#/", texte: "Retour aux lancements" }), exporter, message),
+    concepts_ ? panneau("concepts", concepts_) : null,
+    motion_ ? panneau("videos", motion_) : null,
+    barreActions,
   );
   elements.id = "partie-elements";
   marque.element.id = "partie-marque";
@@ -450,48 +449,59 @@ async function vueLancement(id) {
     if (!elements.contains(e.target)) modifie();
   });
 
-  // Sommaire : aller à une partie, et savoir laquelle on lit.
-  const parties = [...formulaire.querySelectorAll("section.carte")];
-  const entrees = new Map(
-    parties.map((partie) => [
-      partie,
-      h("button", {
-        type: "button",
-        texte: partie.querySelector("h2").textContent,
-        onclick() {
-          partie.setAttribute("tabindex", "-1");
-          partie.scrollIntoView({ behavior: reduit() ? "auto" : "smooth", block: "start" });
-          partie.focus({ preventScroll: true });
-        },
-      }),
-    ]),
-  );
-  const sommaire = h("nav", { class: "sommaire", "aria-label": "Parties du lancement" }, ...entrees.values());
-  const observateur = new IntersectionObserver(
-    (vues) => {
-      for (const vue of vues) {
-        if (!vue.isIntersecting) continue;
-        for (const [partie, entree] of entrees) {
-          if (partie === vue.target) entree.setAttribute("aria-current", "true");
-          else entree.removeAttribute("aria-current");
-        }
-      }
-    },
-    { rootMargin: "-15% 0px -75% 0px" },
-  );
+  // Étapes du lancement, du brief au tableau blanc : le menu latéral les ouvre une par une.
+  const racine = lancement ? `#/lancement/${lancement.id}` : "#/nouveau";
+  const etapes = [
+    { cle: "brief", nom: "Brief", ouverte: true },
+    { cle: "elements", nom: "Éléments et marque", ouverte: true },
+    { cle: "workflow", nom: "Workflow et budget", ouverte: true },
+    { cle: "concepts", nom: "Concepts et hooks", ouverte: Boolean(concepts_), aide: "Enregistrez d'abord le brief." },
+    { cle: "videos", nom: "Vidéos", ouverte: Boolean(motion_), aide: "Après la validation des concepts et des hooks." },
+    { cle: "tableau", nom: "Tableau blanc", ouverte: Boolean(tableau), aide: "Enregistrez d'abord le brief." },
+  ].map((e) => ({ ...e, href: `${racine}/${e.cle}` }));
+  const defaut = tableau ? "tableau" : "brief";
+  const menu = lateraleLancement({
+    titre: lancement ? lancement.client : "Nouveau lancement",
+    sousTitre: lancement?.produit,
+    badge: lancement ? h("span", { class: classeEtat(lancement.etat), texte: ETATS[lancement.etat] ?? lancement.etat }) : null,
+    etapes,
+  });
+  const titreEtape = h("h1", { tabindex: "-1" });
+  const panneaux = [...formulaire.querySelectorAll(".panneau")];
+  const panneauTableau = tableau ? h("div", { class: "panneau panneau-tableau", "data-panneau": "tableau", hidden: true }, tableau.element) : null;
+  if (panneauTableau) panneaux.push(panneauTableau);
+  let actuelle = null;
+
+  function montrer(cle, focus = true) {
+    const etape = etapes.find((e) => e.cle === cle && e.ouverte) ?? etapes.find((e) => e.cle === defaut);
+    if (actuelle === "tableau" && etape.cle !== "tableau") tableau.quitter();
+    actuelle = etape.cle;
+    for (const p of panneaux) p.hidden = p.dataset.panneau !== etape.cle;
+    barreActions.hidden = !modifiable || !["brief", "elements", "workflow"].includes(etape.cle);
+    page.classList.toggle("page-tableau", etape.cle === "tableau");
+    titreEtape.textContent = etape.nom;
+    document.title = `${etape.nom} · ${lancement ? lancement.client : "Nouveau lancement"} · Creative Builds`;
+    menu.marquer(etape.cle);
+    if (etape.cle === "tableau") tableau.montrer();
+    if (focus) {
+      window.scrollTo(0, 0);
+      titreEtape.focus({ preventScroll: true });
+    }
+  }
 
   afficher(
     h(
       "div",
-      { class: "barre" },
-      h("h1", { texte: lancement ? lancement.client : "Nouveau lancement" }),
-      lancement ? h("span", { class: classeEtat(lancement.etat), texte: ETATS[lancement.etat] ?? lancement.etat }) : null,
+      { class: "barre barre-etape" },
+      h("div", {}, h("p", { class: "surtitre-etape", texte: lancement ? `${lancement.client} · ${lancement.produit}` : "Nouveau lancement" }), titreEtape),
+      h("div", { class: "actions" }, message, exporter),
     ),
-    parcours(lancement?.etat ?? "brouillon"),
-    h("div", { class: "atelier" }, sommaire, formulaire),
+    formulaire,
+    panneauTableau,
   );
-  parties.forEach((partie) => observateur.observe(partie));
-  nettoyages.push(() => observateur.disconnect());
+  nettoyages.push(() => tableau?.quitter());
+  ecran = { cle: lancement ? lancement.id : "nouveau", defaut, montrer };
+  montrer(etapeDemandee ?? defaut, false);
   const enAttente = sessionStorage.getItem("message");
   if (enAttente) {
     message.textContent = enAttente;
@@ -501,26 +511,39 @@ async function vueLancement(id) {
 }
 
 // --- Navigation ---
-async function naviguer() {
+async function naviguer(forcer = false) {
   const route = location.hash.replace(/^#/, "") || "/";
+  const lancement = /^\/lancement\/([0-9a-f-]{36})(?:\/([a-z]+))?$/i.exec(route);
+  const nouveau = /^\/nouveau(?:\/([a-z]+))?$/.exec(route);
+  const cle = lancement ? lancement[1] : nouveau ? "nouveau" : null;
+  const etape = lancement ? lancement[2] : nouveau?.[1];
+  // Même lancement, autre étape : le menu latéral change d'étape sans recharger.
+  if (forcer !== true && cle && ecran?.cle === cle) return ecran.montrer(etape ?? ecran.defaut);
+  ecran = null;
+  page.classList.remove("page-tableau");
   try {
-    const lancement = /^\/lancement\/([0-9a-f-]{36})$/i.exec(route);
     if (route === "/") await vueListe();
-    else if (route === "/nouveau") await vueLancement(null);
-    else if (route === "/referentiel") afficher(...(await vueReferentiel()));
-    else if (lancement) await vueLancement(lancement[1]);
-    else afficher(h("h1", { texte: "Page introuvable" }), h("p", {}, h("a", { href: "#/", texte: "Retour aux lancements" })));
+    else if (nouveau) await vueLancement(null, etape);
+    else if (route === "/referentiel") {
+      lateraleGenerale("referentiel");
+      choix.actualiser(null);
+      afficher(...(await vueReferentiel()));
+    } else if (lancement) await vueLancement(lancement[1], etape);
+    else {
+      lateraleGenerale(null);
+      afficher(h("h1", { texte: "Page introuvable" }), h("p", {}, h("a", { href: "#/", texte: "Retour aux lancements" })));
+    }
   } catch (erreur) {
     const texte =
       erreur.code === 404 ? "Ce lancement n'existe pas." :
       erreur.code === 503 || erreur.code === 500 ? "La base de données ne répond pas. Réessayez dans un instant." :
       "Le serveur ne répond pas. Rechargez la page.";
+    lateraleGenerale(null);
     afficher(h("h1", { texte: "Lancements" }), alerte(texte), h("p", {}, h("a", { href: "#/", texte: "Retour aux lancements" })));
   }
 }
 
-navigationProjecteur();
-window.addEventListener("hashchange", naviguer);
+window.addEventListener("hashchange", () => naviguer());
 api("GET", "/api/moi")
   .then((moi) => {
     compte.textContent = moi.acces === "local" ? `Poste local (${moi.email})` : moi.email;

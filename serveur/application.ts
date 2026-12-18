@@ -140,11 +140,21 @@ async function lireOctets(requete: http.IncomingMessage, max: number, messageTro
 
 const estJson = (requete: http.IncomingMessage) => String(requete.headers["content-type"] ?? "").startsWith("application/json");
 
+// Texte d'une requête : UTF-8, ou à défaut Windows-1252 (PowerShell 5.1 et d'anciens outils l'envoient ainsi).
+// Décoder ce texte en UTF-8 transformerait chaque lettre accentuée en « � », sans retour possible.
+export function decoderTexte(octets: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(octets);
+  } catch {
+    return new TextDecoder("windows-1252").decode(octets);
+  }
+}
+
 async function lireCorps(requete: http.IncomingMessage, max = TAILLE_MAX_JSON): Promise<any> {
   if (!estJson(requete)) throw new ErreurMetier(415, "JSON attendu");
   const octets = await lireOctets(requete, max, max === TAILLE_MAX_JSON ? "Corps trop volumineux" : "Ce fichier est trop volumineux pour être importé.");
   try {
-    const corps = JSON.parse(octets.toString("utf8") || "{}");
+    const corps = JSON.parse(decoderTexte(octets) || "{}");
     if (!corps || typeof corps !== "object" || Array.isArray(corps)) throw new Error();
     return corps;
   } catch {
